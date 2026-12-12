@@ -60,9 +60,9 @@
   <link rel="stylesheet" href="assets/css/sys.css?v=1209sy2">
   <!-- /sys:head -->
   <!-- demo:head -->
-  <link rel="stylesheet" href="assets/css/demo.css?v=1209dm3">
+  <link rel="stylesheet" href="assets/css/demo.css?v=1211dm4">
   <script>/* interactive demo: if assets/js/demo.js has not started once the page is parsed, keep the plain fallback (.dmo-off) */ document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { var r = document.querySelector('[data-dmo]'); if (r && r.classList && !window.__demoReady) r.classList.add('dmo-off'); }, 0); });</script>
-  <script defer src="assets/js/demo.js?v=1209dm3"></script>
+  <script defer src="assets/js/demo.js?v=1211dm4"></script>
   <!-- /demo:head -->
   <!-- theme layer, after every other stylesheet and script (see HOOKS_theme.md) -->
   <link rel="stylesheet" href="assets/css/hero.css?v=1209tb4p">
@@ -145,20 +145,21 @@
   <!-- demo:blk -->
   <!-- ============ Interactive demo: pick 1-3 activities, play the recorded MuJoCo run of MATCHA on that chain in 3D (unnumbered, between the real-robot band and 01 Problem).
        demo.js + demo.css; this markup is the no-JS / no-WebGL state: poster, disabled chips, the default run's complete timeline. ============ -->
-  <section class="section alt dmo" id="compose" aria-labelledby="compose-h" data-dmo data-dmo-v="1209dm3" data-dmo-play="play">
+  <section class="section alt dmo" id="compose" aria-labelledby="compose-h" data-dmo data-dmo-v="1211dm4" data-dmo-play="play">
     <div class="wrap">
       <header class="sec-head">
         <p class="eyebrow">Simulation &middot; MuJoCo</p>
-        <h2 id="compose-h">Interactive demo</h2>
+        <h2 id="compose-h"><span>Compose a task.</span> <span>Watch MATCHA choose the trackers.</span></h2>
         <p class="sec-text">Pick up to three activities. Each order is a run of MATCHA.</p>
       </header>
       <div class="dmo-board">
-        <div class="dmo-chips" role="group" aria-label="Activities, in the order picked">
-          <button type="button" class="dmo-chip is-on" data-k="U" aria-pressed="true" disabled><span class="dmo-n">3</span>Climb stairs</button>
+        <div class="dmo-chips" role="group" aria-label="Activities, in the order picked" aria-describedby="compose-how">
           <button type="button" class="dmo-chip is-on" data-k="D" aria-pressed="true" disabled><span class="dmo-n">1</span>Step down</button>
           <button type="button" class="dmo-chip is-on" data-k="B" aria-pressed="true" disabled><span class="dmo-n">2</span>Carry a box</button>
+          <button type="button" class="dmo-chip is-on" data-k="U" aria-pressed="true" disabled><span class="dmo-n">3</span>Climb stairs</button>
           <button type="button" class="dmo-chip" data-k="W" aria-pressed="false" disabled><span class="dmo-n"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 2.5v7M2.5 6h7"/></svg></span>Draw a heart</button>
         </div>
+        <p class="dmo-how" id="compose-how">Click a selected activity to remove it, then choose another.</p>
         <div class="dmo-view">
           <img class="dmo-pd" src="media/demo/poster.jpg?v=dfe4b081" width="1600" height="800" alt="" loading="lazy" decoding="async"><img class="dmo-pm" src="media/demo/poster-m.jpg?v=2e4bd5f4" width="960" height="720" alt="" loading="lazy" decoding="async">
         </div>

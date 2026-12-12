@@ -1,7 +1,7 @@
 /* "Interactive demo" (#compose, block [data-dmo]): everything under .dmo. Tokens from theme.css (inks, board ring, easing) and
    site.css (tracker colours); sand of the "How MATCHA decides" card (motion.css). The markup alone is the complete fallback
    (poster, disabled chips, the default chain's timeline, the note); demo.js adds .dmo-js at once (the note's text waits, its row stays)
-   and .dmo-live once the 3D view runs. */
+   and .dmo-live once the 3D view runs. The chips stand in run order (demo.js), with one line under them on how to change the picks. */
 .dmo { --dmo-sand: #fbe9c2; --dmo-sand-line: #d6ad5a; --dmo-sand-ink: #5c410b; --dmo-sand-on: #f4d283; --dmo-sand-on-line: #a87b1e; --dmo-sand-lt: #fdf5e3; --dmo-stage: #f2f2f4; }
 .dmo [hidden] { display: none !important; }
 .dmo button { font: inherit; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -9,10 +9,11 @@
 .dmo svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dmo .sec-head { margin-bottom: clamp(22px, 2.6vw, 36px); }
 .dmo .sec-head .sec-text { margin: 0; }
+.dmo .sec-head h2 > span { display: block; } /* the title: one sentence per line; a long one wraps balanced (site.css) */
 
 /* ---- the board: a white card like "How MATCHA decides"; desktop = chips | actions, viewer, timeline, foot (DOM: chips, viewer, actions) */
 .dmo-board {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "chips act" "view view" "tl tl" "foot foot";
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "chips act" "how how" "view view" "tl tl" "foot foot";
   align-items: center; column-gap: 12px; border-radius: 28px; background: #fff; box-shadow: var(--th-board); padding: clamp(16px, 2.2vw, 28px);
 }
 .dmo-chips { grid-area: chips; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
@@ -20,6 +21,9 @@
 .dmo-view { grid-area: view; margin-top: 16px; }
 .dmo-tl { grid-area: tl; }
 .dmo-foot { grid-area: foot; }
+.dmo-how { grid-area: how; margin: 12px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+.dmo:not(.dmo-js) .dmo-how, .dmo-off .dmo-how, .dmo-fail .dmo-how { visibility: hidden; } /* the fallback: chips disabled; the row stays */
+@media (scripting: none) { .dmo .dmo-how { display: none; } } /* JavaScript off: nothing can shift later, so no empty row */
 
 /* ---- chips: one pill per activity; picked = ink with its place 1-3, unpicked = a small plus */
 .dmo-chip {
@@ -70,7 +74,7 @@
 /* ---- the viewer: a reserved box (aspect-ratio), the poster underneath, the canvas fades in over it; nothing drawn over the robot */
 .dmo-view {
   position: relative; overflow: hidden; border-radius: 18px; background: var(--dmo-stage); aspect-ratio: 2 / 1; width: 100%;
-  max-height: max(240px, min(62vh, calc(100vh - 346px))); /* the whole board (chips to tools, ~280 px without the view) fits under the nav */
+  max-height: max(240px, min(62vh, calc(100vh - 378px))); /* the whole board (chips to tools, ~312 px without the view) fits under the nav */
   isolation: isolate; contain: layout paint;
 }
 .dmo-view img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -146,7 +150,7 @@
 
 /* ---- up to 1023 px: actions in a row under the viewer (Shuffle, then Play), readout above the timeline, legend below */
 @media (max-width: 1023px) {
-  .dmo-board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chips" "view" "act" "tl" "foot"; }
+  .dmo-board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chips" "how" "view" "act" "tl" "foot"; }
   .dmo-act { justify-content: space-between; margin-top: 14px; }
   .dmo-tl { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
   .dmo-ks { display: none; }
@@ -161,10 +165,11 @@
   .dmo-chips { display: grid; grid-template-columns: 1fr 1fr; padding: 0 14px; }
   .dmo-chip { font-size: 14.5px; padding-right: 12px; }
   .dmo-view { margin-top: 14px; border-radius: 0; aspect-ratio: 4 / 3; }
-  .dmo-act, .dmo-tl, .dmo-foot { padding-left: 14px; padding-right: 14px; }
+  .dmo-act, .dmo-tl, .dmo-foot, .dmo-how { padding-left: 14px; padding-right: 14px; }
   .dmo-foot { margin-top: 12px; flex-direction: column; align-items: flex-start; gap: 6px; } /* text row, then the tools: the same height with the note or the hint */
   .dmo-tools { margin-left: -10px; margin-right: -8px; }
   .dmo-seg { padding: 0 4px; font-size: 11.5px; }
+  .dmo-how { margin-top: 10px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dmo-chip, .dmo-play, .dmo-pill, .dmo-seg, .dmo-cv { transition: none; }

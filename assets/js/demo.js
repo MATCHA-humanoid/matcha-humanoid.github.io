@@ -7,6 +7,8 @@
      .dmo-js at once (the note's row stays, its text is hidden while loading) and enables the controls only once WebGL 2, three.js, the
      manifest, the robot and the default chain are all up. A lost WebGL context waits for its restore; a chain that does not load keeps
      the run shown; only a failure that cannot be recovered puts the markup back.
+   - Chips: the picked activities stand first, left to right in their run order (1, 2, 3), then the others in their fixed order
+     (CHIPS); every change of the picks moves them (a short slide, none with reduced motion), and the chip that has the focus keeps it.
    - Nothing heavy loads before the block is within 600 px of the viewport; frames are drawn only while the view is on screen, the tab is
      visible and something moves (playback, orbit damping, the camera follow or framing glide, a fade, one requested frame).
    - Camera: it follows the pelvis in x / z and the ground under it in height (not the pelvis, so squats do not move the view), and frames
@@ -33,6 +35,7 @@
   var FOV = 32, DEF_EL = 15, DEF_AZ = 45, Y_OFF = 0.62, DEG = Math.PI / 180, GLIDE_MS = 1300;
   var BG = 0xf2f2f4;
   var KIND = { U: 'up', D: 'down', B: 'box', W: 'heart' };
+  var CHIPS = 'UDBW'; /* the chips' fixed order: the unpicked ones keep it, after the picked ones */
   /* per-part framing: azimuth = the part's direction + / - off (the nearer of the two to the current view; the heart: one side), kept
      while the view is within tol of it; elevation el; distance dist (0 = the default distance) */
   var FR = { up: { off: 115, tol: 12, el: 15 }, down: { off: 50, tol: 14, el: 15 }, box: { off: 45, tol: 25, el: 15 }, heart: { off: 20, tol: 8, el: 10, dist: 3.2 } };
@@ -648,7 +651,31 @@
       if (on) { if (n.textContent !== String(at + 1)) n.textContent = String(at + 1); }
       else if (!$('svg', n)) n.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 2.5v7M2.5 6h7"/></svg>';
     });
+    orderChips();
     playBtn.disabled = !picks.length || empty || !cur;
+  }
+  /* the chips in run order: the picked ones first, left to right as they run (1, 2, 3), then the others in CHIPS order. The focused chip
+     is never taken out of the DOM (that would drop the keyboard focus): the others move around it. A short slide shows the move. */
+  function chipRank(c) { var k = c.getAttribute('data-k'), at = picks.indexOf(k); return at >= 0 ? at : 4 + (CHIPS.indexOf(k) + 1 || 9); }
+  function orderChips() {
+    var want = chips.slice().sort(function (a, b) { return chipRank(a) - chipRank(b); });
+    var box = want[0].parentNode, now = $$('.dmo-chip', box), i;
+    chips = want;
+    if (want.every(function (c, k) { return now[k] === c; })) return;
+    var anim = !REDUCED && typeof box.animate === 'function' && typeof box.getAnimations === 'function' && box.getClientRects().length > 0;
+    var r0 = anim ? want.map(function (c) { return c.getBoundingClientRect(); }) : null;
+    if (anim) want.forEach(function (c) { c.getAnimations().forEach(function (a) { a.cancel(); }); });
+    var f = want.indexOf(d.activeElement);
+    if (f < 0) want.forEach(function (c) { box.appendChild(c); });
+    else {
+      for (i = f - 1; i >= 0; i--) box.insertBefore(want[i], want[i + 1]);
+      for (i = f + 1; i < want.length; i++) box.insertBefore(want[i], want[i - 1].nextSibling);
+    }
+    if (!anim) return;
+    want.forEach(function (c, k) {
+      var r = c.getBoundingClientRect(), dx = r0[k].left - r.left, dy = r0[k].top - r.top;
+      if (Math.abs(dx) + Math.abs(dy) > 0.5) c.animate([{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+    });
   }
   function setPlayUI() {
     var st = playing ? 'pause' : ended ? 'replay' : 'play';
