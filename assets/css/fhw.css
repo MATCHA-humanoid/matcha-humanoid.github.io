@@ -1,0 +1,295 @@
+/* ==========================================================================
+   Fig. 5 of the paper, redrawn natively (section 04, #weights): G1 objective change, online runs.
+   Markup in index.html (between <!-- fhw:fig --> markers) is the complete final state: request chips, tracker
+   bars, three log-scale error charts (curves in assets/fig/hw/*.svg), the right-end hand-motion means, the time
+   axis and the six snapshots (loops, media/fig/hw-*.mp4, whose posters are the paper's stills). That is what
+   shows without JavaScript, with reduced motion and in print (posters).
+   assets/js/fhw.js only adds the start state (Web Animations with backwards fill), the playhead, the controls,
+   the hover / tap read-outs and plays the loops. Animated: transform and opacity only.
+   Everything here is scoped to .fhw (prefix fhw-).
+   ========================================================================== */
+
+.fhw {
+  --fhw-lab: 132px;          /* label column (request names, error names) */
+  --fhw-tk: 34px;            /* tick-label column */
+  --fhw-pt: 3.6px;           /* chart heights: the paper's 28 / 28 / 46 pt times this */
+  --fhw-x36: 39.1304%;       /* 3.6 s on the 0-9.2 s axis */
+  --fhw-wheat: #f1e6bf;      /* objective-weight chips (paper wchip) */
+  --fhw-refc: #aab9cd;       /* reference label (paper refc) */
+  --fhw-hs: var(--hero-s, #b77942);
+  --fhw-gac: var(--gac, #0c6944);
+  --fhw-ink: var(--text, #1d1d1f);
+  --fhw-mut: var(--text-3, #6e6e73);
+  --fhw-sec: var(--text-2, #424245);
+  --fhw-fs: 13px;            /* labels */
+  --fhw-fs-s: 11.5px;        /* ticks */
+  --fhw-fs-c: 12px;          /* chips, bars, chart labels */
+  position: relative;
+}
+.fhw-board {
+  --fhw-pad-t: clamp(18px, 2.4vw, 24px); --fhw-pad-x: clamp(16px, 2.6vw, 36px);
+  position: relative; overflow: hidden; overflow: clip;
+  padding: var(--fhw-pad-t) var(--fhw-pad-x) clamp(18px, 2.2vw, 26px);
+  background: #fff; border-radius: 20px; box-shadow: var(--th-board, 0 0 0 1px rgba(0, 0, 0, .08));
+  font-family: var(--sans); color: var(--fhw-ink); line-height: 1.3;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.fhw-vis { position: relative; }
+/* the figure is not a link any more: no "tap to open" note after its caption (site.css, touch screens) */
+.fhw figcaption::after { content: none !important; }
+
+/* ---------------------------------------------------------------- head: line key + play / pause */
+.fhw-head { display: flex; align-items: center; justify-content: flex-end; gap: 20px; min-height: 2.2rem; margin: -4px 0 6px; }
+.fhw-key { display: flex; align-items: center; gap: 18px; margin: 0; font-size: 12px; font-weight: 500; color: var(--fhw-sec); white-space: nowrap; }
+.fhw-k { display: inline-flex; align-items: center; gap: 8px; }
+.fhw-k i { display: block; width: 20px; height: 2px; border-radius: 1px; background: var(--fhw-ink); }
+.fhw-k-r i { height: 1px; opacity: .4; }
+.fhw-ctl { flex: none; display: flex; gap: 8px; width: calc(4.4rem + 8px); height: 2.2rem; }   /* play again + pause / play, reserved */
+.fhw-btn {   /* as the section 01 block's .cx-play */
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--line, #e3e8ee); background: #fff; color: var(--text, #1d1d1f); transition: border-color .2s ease;
+}
+.fhw-btn:hover { border-color: #c9d1da; }
+.fhw-btn:focus-visible { outline: 3px solid var(--accent, #1f5fae); outline-offset: 2px; }
+.fhw-btn svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fhw-btn .i-play { fill: currentColor; stroke-width: 1.6; }
+.fhw-btn path { display: none; }
+.fhw-btn[data-i="pause"] .i-pause, .fhw-btn[data-i="play"] .i-play, .fhw-btn[data-i="again"] .i-again { display: block; }
+
+/* ---------------------------------------------------------------- rows on one time axis */
+.fhw-row { --fhw-mt: 0px; display: grid; grid-template-columns: var(--fhw-lab) var(--fhw-tk) minmax(0, 1fr); margin-top: var(--fhw-mt); }
+.fhw-lab { align-self: center; padding-right: 10px; text-align: right; font-size: var(--fhw-fs); font-weight: 500; line-height: 1.28; color: var(--fhw-ink); }
+.fhw-lab > span { display: block; }
+.fhw-tk { position: relative; }
+.fhw-pl { position: relative; min-width: 0; }
+/* the 3.6 s line, from the top to the time axis (under the chips and bars), one piece per row */
+.fhw-v36 {
+  position: absolute; left: var(--x); top: calc(-1 * var(--fhw-mt)); bottom: 0; width: 1px; margin-left: -.5px;
+  background: repeating-linear-gradient(to bottom, #86868b 0 3px, transparent 3px 6px); transform-origin: 50% 0;
+}
+
+/* segment names */
+.fhw-seg .fhw-pl { height: 22px; }
+.fhw-sg { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font-size: var(--fhw-fs-c); font-weight: 500; color: var(--fhw-mut); white-space: nowrap; letter-spacing: .01em; }
+
+/* request rows: weights chip per segment, then the tracker in control */
+.fhw-req { --fhw-mt: 4px; }
+.fhw-req + .fhw-req { --fhw-mt: 12px; }
+.fhw-req .fhw-pl { display: grid; row-gap: 3px; }
+.fhw-chips { position: relative; display: grid; grid-template-columns: calc(var(--fhw-x36) - 1.5px) minmax(0, 1fr); column-gap: 3px; }
+.fhw-chip {
+  display: flex; align-items: center; justify-content: center; min-height: 24px; padding: 3px 6px; border-radius: 6px;
+  background: var(--fhw-wheat); font-size: var(--fhw-fs-c); line-height: 1.15; text-align: center; color: var(--fhw-ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fhw-chip b { font-weight: 650; }
+.fhw-barw { position: relative; height: 26px; }
+.fhw-bars { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; }
+.fhw-bars-in { position: absolute; inset: 0; }
+.fhw-bar {
+  position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); display: flex; align-items: center; padding-left: 9px;
+  font-size: var(--fhw-fs-c); font-weight: 650; letter-spacing: .01em; white-space: nowrap;
+}
+.fhw-b-hero-s { background: var(--fhw-hs); color: #1d1d1f; }
+.fhw-b-gac { background: var(--fhw-gac); color: #fff; }
+/* handover highlight: one sheen across the GAC bar once it has filled (made by fhw.js; opacity 0 at rest) */
+.fhw-b-gac { overflow: hidden; }
+.fhw-sheen {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .35) 50%, rgba(255, 255, 255, 0));
+}
+
+/* error charts */
+.fhw-pan { --fhw-mt: 16px; }
+.fhw-req + .fhw-pan { --fhw-mt: 18px; }
+.fhw-pan .fhw-pl { height: calc(var(--h) * var(--fhw-pt)); touch-action: pan-y; }
+.fhw[data-st] .fhw-pan .fhw-pl { cursor: crosshair; }
+.fhw-pan .fhw-lab { font-size: var(--fhw-fs); }
+.fhw-tk > span {
+  position: absolute; right: 8px; bottom: var(--y); transform: translateY(50%);
+  font-size: var(--fhw-fs-s); line-height: 1; color: var(--fhw-mut); font-variant-numeric: tabular-nums;
+}
+.fhw-gh { position: absolute; left: 0; right: 0; bottom: var(--y); height: 1px; transform: translateY(50%); background: rgba(0, 0, 0, .07); }
+.fhw-gb { background: rgba(0, 0, 0, .22); }
+.fhw-gv { position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; margin-left: -.5px; background: rgba(0, 0, 0, .045); }
+.fhw-vs {
+  position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; margin-left: -.5px; transform-origin: 50% 0;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .34) 0 1.5px, transparent 1.5px 4px);
+}
+.fhw-rv { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fhw .fhw-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+/* right-end labels: request and its hand-motion mean, right-aligned at 8.98 s (as the paper), baseline at --b */
+.fhw-end {
+  position: absolute; z-index: 2; right: calc(2.3913% - 4px); bottom: calc(var(--b) - .24em - 2px); display: flex; align-items: center; gap: 5px;
+  padding: 2px 4px; border-radius: 4px; background: rgba(255, 255, 255, .86);   /* a soft plate: grid and dotted lines stop at it */
+  font-size: var(--fhw-fs-c); line-height: 1; font-weight: 500; color: var(--fhw-ink); white-space: nowrap; pointer-events: none;
+  transition: opacity .12s ease;
+}
+.fhw.is-x .fhw-end { opacity: .12; }
+.fhw-end i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); transform: translateY(-.04em); }
+.fhw-e-hero-s { --c: var(--fhw-hs); }
+.fhw-e-gac { --c: var(--fhw-gac); }
+.fhw-end b { display: inline-block; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* the line key inside the wrist position chart, as the paper (centred between 6.0 s and 8.3 s, baseline at 8 cm) */
+.fhw-key-in {
+  position: absolute; z-index: 2; left: var(--x); bottom: calc(var(--b) - .26em - 2px); transform: translateX(-50%); gap: 12px;
+  padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, .86); font-size: 11px; line-height: 1; pointer-events: none;
+}
+.fhw-key-in .fhw-k { gap: 5px; }
+.fhw-key-in .fhw-k i { width: 14px; }
+/* wide screens (the chart wide enough for the key between the 6.0 s and 8.3 s lines, clear of 'Global 4.0') */
+@media (min-width: 1280px) {
+  .fhw-key-h { display: none; }
+  /* the buttons sit at the right end of the 'walk / hand motion' row (no head row) */
+  .fhw-head { position: absolute; z-index: 5; top: calc(var(--fhw-pad-t) + 22px - 2.2rem + 1px); right: var(--fhw-pad-x); min-height: 0; margin: 0; }
+}
+@media (max-width: 1279px) { .fhw-key-in { display: none; } }
+/* laptop screens: the whole board (about 840 px) fits under the page's bar */
+@media (min-width: 1280px) and (max-height: 950px) {
+  .fhw { --fhw-pt: 3.3px; }
+  .fhw-board { padding-bottom: 22px; }
+  .fhw-pan { --fhw-mt: 14px; }
+  .fhw-req + .fhw-pan { --fhw-mt: 16px; }
+  .fhw .fhw-tl { min-height: 24px; margin-top: 5px; }
+}
+
+/* time axis */
+.fhw-axis .fhw-pl { height: 28px; }
+.fhw-axis .fhw-lab { align-self: start; padding-top: 8px; font-size: var(--fhw-fs-s); font-weight: 400; line-height: 1; color: var(--fhw-mut); }
+.fhw-tm { position: absolute; top: 0; left: var(--x); width: 1px; height: 5px; margin-left: -.5px; background: rgba(0, 0, 0, .22); }
+.fhw-at, .fhw-at4 {
+  position: absolute; top: 8px; left: var(--x); transform: translateX(-50%);
+  font-size: var(--fhw-fs-s); line-height: 1; color: var(--fhw-mut); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fhw-s { position: absolute; left: 100%; top: 0; }
+.fhw-at, .fhw-axis .fhw-lab { transition: opacity .12s ease; }
+.fhw .is-under { opacity: 0; }
+.fhw-at36 { color: var(--fhw-ink); }
+.fhw-atm { color: var(--fhw-ink); font-weight: 700; }
+
+/* ---------------------------------------------------------------- snapshots at 6.0 s and 8.3 s */
+.fhw-snaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(16px, 2.2vw, 28px); margin-top: 12px; }
+.fhw-gt { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 13px; font-weight: 700; line-height: 1.2; color: var(--fhw-ink); font-variant-numeric: tabular-nums; }
+.fhw-gt::before, .fhw-gt::after { content: ""; flex: 1; height: 1px; background: rgba(0, 0, 0, .12); }
+.fhw-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fhw-tile { min-width: 0; }
+.fhw-im { position: relative; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; background: #ececef; transform: translateZ(0); }   /* own layer: the rounded corners clip a playing video too (Safari) */
+.fhw-im::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .07); pointer-events: none; }
+.fhw-im-ref { background: #fff; }
+/* with the script: no grey slot (a tile not shown yet is only a faint outline; a rising poster fades in over white) */
+.fhw[data-st] .fhw-im { background: transparent; }
+.fhw-grp.is-wait .fhw-im::after { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
+/* no native controls over the tiles, even where the browser would add them (JavaScript off: the posters show) */
+.fhw-im video::-webkit-media-controls { display: none !important; }
+.fhw-im video::-webkit-media-controls-enclosure { display: none !important; }
+.fhw-im video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+.fhw .fhw-im img, .fhw .fhw-im video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; background: transparent; }
+.fhw-tl {
+  display: flex; align-items: center; justify-content: center; min-height: 26px; margin-top: 6px; padding: 4px 6px; border-radius: 6px;
+  font-size: var(--fhw-fs-c); line-height: 1.2; text-align: center; color: #1d1d1f;
+}
+.fhw-l-ref { background: var(--fhw-refc); }
+.fhw-l-req { background: var(--fhw-wheat); }
+
+/* ---------------------------------------------------------------- made by fhw.js: playhead, read-outs */
+.fhw-phw { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; opacity: 0; pointer-events: none; z-index: 3; will-change: transform, opacity; }
+.fhw-phl { position: absolute; left: -.75px; top: -4px; bottom: 0; width: 1.5px; background: #1d1d1f; border-radius: 1px; }
+.fhw-pdy { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.fhw-pd { position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; }
+.fhw-pd.is-hs { --c: var(--fhw-hs); }
+.fhw-pd.is-gac { --c: var(--fhw-gac); }
+.fhw-pill {
+  position: absolute; left: 0; top: 5px; transform: translateX(-50%); padding: 3px 7px; border-radius: 999px;
+  background: #1d1d1f; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fhw-axis .fhw-phw { overflow: visible; }
+/* made for the story only: gone once it has ended */
+.fhw:is([data-st="ended"], [data-st="static"]) :is(.fhw-phw, .fhw-sheen) { display: none; }
+/* hover / tap: crosshair through the three charts, a dot on each two-run mean, a card in the chart under the pointer */
+.fhw-xh { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: rgba(29, 29, 31, .5); opacity: 0; pointer-events: none; z-index: 4; }
+.fhw-hd { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; opacity: 0; pointer-events: none; z-index: 4; }
+.fhw-tip {
+  position: absolute; left: 0; top: 4px; z-index: 6; min-width: 0; padding: 8px 10px 9px; border-radius: 10px; pointer-events: none;
+  background: rgba(255, 255, 255, .97); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 10px 28px rgba(0, 0, 0, .12);
+  font-size: 12px; line-height: 1.3; color: var(--fhw-ink); white-space: nowrap; opacity: 0;
+}
+.fhw-tip-t { display: block; margin-bottom: 4px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fhw-tip-r { display: grid; grid-template-columns: auto auto auto; column-gap: 10px; row-gap: 3px; align-items: center; }
+.fhw-tip-n { display: inline-flex; align-items: center; gap: 6px; }
+.fhw-tip-n i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.fhw-tip-k { color: var(--fhw-mut); font-size: 11px; }
+.fhw-tip-v { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.fhw.is-x .fhw-xh, .fhw.is-x .fhw-hd { opacity: 1; }
+.fhw-tip.is-on { opacity: 1; }
+.fhw-alt { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---------------------------------------------------------------- narrower screens */
+@media (max-width: 1040px) {
+  .fhw { --fhw-lab: 112px; --fhw-tk: 30px; --fhw-pt: 3.3px; --fhw-fs: 12px; --fhw-fs-c: 11.5px; --fhw-fs-s: 11px; }
+}
+@media (max-width: 860px) {
+  .fhw-tiles { gap: 6px; }
+  .fhw-tl { min-height: 40px; font-size: 11px; padding: 4px 4px; }
+  .fhw-key { gap: 14px; font-size: 11.5px; }
+}
+/* phones: labels above their row, the error charts full width, the two snapshot groups one under the other */
+@media (max-width: 640px) {
+  .fhw { --fhw-tk: 30px; --fhw-pt: 3.45px; --fhw-fs: 12px; --fhw-fs-c: 11px; --fhw-fs-s: 11px; }
+  .fhw-board { border-radius: 16px; padding: 14px 12px 16px; }
+  .fhw-head { justify-content: space-between; gap: 10px; margin: -2px 0 8px; }
+  .fhw-key { gap: 14px; font-size: 11px; }
+  .fhw-k { gap: 6px; }
+  .fhw-k i { width: 16px; }
+  .fhw-row { grid-template-columns: var(--fhw-tk) minmax(0, 1fr); }
+  .fhw-lab { grid-column: 1 / -1; align-self: start; padding: 0 0 5px var(--fhw-tk); text-align: left; font-weight: 600; }
+  .fhw-lab > span { display: inline; }
+  .fhw-seg .fhw-lab { display: none; }
+  .fhw-req { --fhw-mt: 10px; }
+  .fhw-req + .fhw-req { --fhw-mt: 12px; }
+  .fhw-pan, .fhw-req + .fhw-pan { --fhw-mt: 16px; }
+  .fhw-pan .fhw-lab { font-weight: 500; color: var(--fhw-sec); }
+  .fhw-chip { white-space: normal; padding: 3px 4px; }
+  .fhw-bar { padding-left: 7px; }
+  .fhw-barw { height: 24px; }
+  /* the 3.6 s line only inside each plot (the labels above the rows are not crossed) */
+  .fhw-v36 { top: 0; }
+  .fhw-axis .fhw-lab { grid-column: 1; grid-row: 1; padding: 8px 8px 0 0; text-align: right; font-weight: 400; }
+  .fhw-end { bottom: calc(var(--bm) - .24em); }
+  .fhw-axis .fhw-tk { display: none; }
+  .fhw-tk > span { right: 7px; }
+  .fhw-at4 { display: none; }
+  .fhw-im { border-radius: 10px; }
+  /* the read-out card docks in the chart's title line above the plot (one row), so it never covers the curves */
+  .fhw-tip { top: -36px; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 2px 8px; border-radius: 8px; background: #fff; font-size: 11px; line-height: 1.3; }
+  .fhw-tip-t { margin: 0; }
+  .fhw-tip-r { column-gap: 7px; row-gap: 1px; }
+  .fhw-tip-n { gap: 5px; }
+  /* snapshots: one row per tile kind (Reference, Wrist, Global), 6.0 s | 8.3 s side by side */
+  .fhw-snaps { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 0; margin-top: 16px; }
+  .fhw-grp, .fhw-tiles, .fhw-tile { display: contents; }
+  .fhw-grp:first-child .fhw-gt { grid-column: 1; grid-row: 1; }
+  .fhw-grp:last-child .fhw-gt { grid-column: 2; grid-row: 1; }
+  .fhw-gt { margin: 0; gap: 8px; font-size: 12.5px; }
+  .fhw-grp:first-child .fhw-tl { grid-column: 1 / -1; justify-self: start; min-height: 0; margin: 14px 0 6px; padding: 3px 9px; border-radius: 6px; font-size: 12px; line-height: 1.25; white-space: nowrap; }
+  .fhw-grp:last-child .fhw-tl { display: none; }
+  .fhw-grp:first-child .fhw-tile:nth-child(1) .fhw-tl { grid-row: 2; margin-top: 10px; }
+  .fhw-grp:first-child .fhw-tile:nth-child(2) .fhw-tl { grid-row: 4; }
+  .fhw-grp:first-child .fhw-tile:nth-child(3) .fhw-tl { grid-row: 6; }
+  .fhw-tile:nth-child(1) .fhw-im { grid-row: 3; }
+  .fhw-tile:nth-child(2) .fhw-im { grid-row: 5; }
+  .fhw-tile:nth-child(3) .fhw-im { grid-row: 7; }
+  .fhw-grp:first-child .fhw-im { grid-column: 1; }
+  .fhw-grp:last-child .fhw-im { grid-column: 2; }
+}
+
+/* ---------------------------------------------------------------- print: the final state */
+@media print {
+  .fhw-chip, .fhw-sg, .fhw-bars, .fhw-bars-in, .fhw-v36, .fhw-key, .fhw-rv, .fhw-cv, .fhw-vs, .fhw-at, .fhw-end, .fhw-gt, .fhw-im, .fhw-im > *, .fhw-tl {
+    opacity: 1 !important; transform: none !important;
+  }
+  .fhw-sg, .fhw-at, .fhw-key-in { transform: translateX(-50%) !important; }
+  .fhw-ctl, .fhw-phw, .fhw-xh, .fhw-hd, .fhw-tip, .fhw-sheen { display: none !important; }
+  .fhw-board, .fhw-chart, .fhw-grp, .fhw-snaps { break-inside: avoid; }
+  .fhw-board { box-shadow: 0 0 0 1px #ddd; }
+}

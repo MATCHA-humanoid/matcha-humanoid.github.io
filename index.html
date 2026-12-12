@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playing to Their Strengths: Matching Task Objectives to Humanoid Motion-Tracker Capabilities</title>
+  <meta name="description" content="Each pretrained motion tracker alone fails at some activity of a long humanoid task. MATCHA, a learned scheduler, chooses every 0.2 s which frozen tracker runs and from which frame of the reference it starts, guided by objective weights that state what matters without naming a tracker.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Playing to Their Strengths: Matching Task Objectives to Humanoid Motion-Tracker Capabilities">
+  <meta property="og:description" content="Each pretrained motion tracker alone fails at some activity of a long humanoid task. MATCHA, a learned scheduler, chooses every 0.2 s which frozen tracker runs and from which frame of the reference it starts, guided by objective weights that state what matters without naming a tracker.">
+  <meta name="theme-color" content="#0b1114">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preload" as="image" href="assets/img/cover-1209b.jpg?v=036a27f2">
+  <script src="assets/js/motion-boot.js"></script>
+  <script>/* capability sketch: if assets/js/capability.js has not started once the page is parsed, show the plain final state (.cx-off in capability.css) */ document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { var c = document.querySelector('[data-cx]'); if (c && c.classList && !window.__cxReady) c.classList.add('cx-off'); }, 0); });</script>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/motion.css?v=1209ez3">
+  <link rel="stylesheet" href="assets/css/capability.css?v=1209m1">
+  <script defer src="assets/js/site.js"></script>
+  <script defer src="assets/js/motion.js?v=1209ez3"></script>
+  <script defer src="assets/js/capability.js"></script>
+  <!-- Paper metadata: the one place to edit the author block, the link buttons, and the BibTeX entry.
+       "anonymous": true hides the author block.
+       "authors": [{"name": "...", "url": "https://...", "affiliations": [1, 2], "mark": "*"}, ...]; the numbers point into "affiliations", counted from 1;
+       "url" (optional) links the name to a homepage, opened in a new tab; "newRow": true starts a new line of names at that author.
+       "affiliations": ["...", "..."]; "authorNote": {"mark": "*", "text": "..."}, one line below the affiliations that explains the mark.
+       "links": a button appears only when its "href" is set; "icon" is "paper", "code", or "video". -->
+  <script type="application/json" id="paper-meta">
+  {
+    "anonymous": false,
+    "authors": [
+      { "name": "Xialin He", "url": "https://xialin-he.github.io/", "affiliations": [1, 2] },
+      { "name": "Runpei Dong", "url": "https://runpeidong.web.illinois.edu/", "affiliations": [1, 2] },
+      { "name": "Wentao Ni", "url": "https://wennitao.github.io/", "affiliations": [3] },
+      { "name": "Saurabh Gupta", "url": "https://saurabhg.web.illinois.edu/", "affiliations": [2], "mark": "†", "newRow": true },
+      { "name": "Ruihan Yang", "url": "https://rchalyang.github.io/", "affiliations": [1], "mark": "†" },
+      { "name": "C. Karen Liu", "url": "https://tml.stanford.edu/", "affiliations": [1, 4], "mark": "†" }
+    ],
+    "affiliations": ["Amazon FAR (Frontier AI & Robotics)", "UIUC", "UCSD", "Stanford University"],
+    "authorNote": { "mark": "†", "text": "Co-advising" },
+    "links": [
+      { "label": "Paper", "href": "", "icon": "paper" },
+      { "label": "arXiv", "href": "", "icon": "paper" },
+      { "label": "Code", "href": "https://github.com/MuLinjiu/MATCHA", "icon": "code" }
+    ],
+    "bibtex": "@misc{he2026matcha,\n  title  = {Playing to Their Strengths: Matching Task Objectives to Humanoid Motion-Tracker Capabilities},\n  author = {He, Xialin and Dong, Runpei and Ni, Wentao and Gupta, Saurabh and Yang, Ruihan and Liu, C. Karen},\n  year   = {2026}\n}"
+  }
+  </script>
+  <!-- frw:head -->
+  <link rel="stylesheet" href="assets/css/frw.css?v=1209rw3">
+  <script>/* rewinding figure: if assets/js/frw.js has not started once the page is parsed, keep the plain final state (.frw-off) */ document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { var f = document.querySelector('[data-frw]'); if (f && f.classList && !window.__frwReady) f.classList.add('frw-off'); }, 0); });</script>
+  <script defer src="assets/js/frw.js?v=1209rw3"></script>
+  <!-- /frw:head -->
+  <!-- fov:head -->
+  <script>/* system overview (Fig. 2): if assets/js/fov.js has not started once the page is parsed, show the plain final state (.fov-off in fov.css) */ document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { var c = document.querySelector('[data-fov]'); if (c && c.classList && !window.__fovReady) c.classList.add('fov-off'); }, 0); });</script>
+  <link rel="stylesheet" href="assets/css/fov.css?v=1209ov3pq">
+  <script defer src="assets/js/fov.js?v=1209ov3s"></script>
+  <!-- /fov:head -->
+  <!-- sys:head -->
+  <link rel="stylesheet" href="assets/css/sys.css?v=1209sy2">
+  <!-- /sys:head -->
+  <!-- demo:head -->
+  <link rel="stylesheet" href="assets/css/demo.css?v=1209dm3">
+  <script>/* interactive demo: if assets/js/demo.js has not started once the page is parsed, keep the plain fallback (.dmo-off) */ document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { var r = document.querySelector('[data-dmo]'); if (r && r.classList && !window.__demoReady) r.classList.add('dmo-off'); }, 0); });</script>
+  <script defer src="assets/js/demo.js?v=1209dm3"></script>
+  <!-- /demo:head -->
+  <!-- theme layer, after every other stylesheet and script (see HOOKS_theme.md) -->
+  <link rel="stylesheet" href="assets/css/hero.css?v=1209tb4p">
+  <link rel="stylesheet" href="assets/css/theme.css?v=1209fp">
+  <script defer src="assets/js/hero.js?v=1209e"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="read-progress" id="read-progress" aria-hidden="true"></div>
+
+<nav class="rail" id="rail" aria-label="Sections">
+  <a href="#real-robot"><span>Real robot</span></a>
+  <!-- demo:rail --><a href="#compose"><span>Interactive demo</span></a><!-- /demo:rail -->
+  <a href="#problem"><span>No single tracker</span></a>
+  <a href="#method"><span>Method</span></a>
+  <a href="#rewinding"><span>Rewinding</span></a>
+  <a href="#bibtex"><span>BibTeX</span></a>
+</nav>
+
+<!-- ============ Hero: a cover (title, buttons, authors over a still of the hero video's run),
+     then the hero video right below it, then the TL;DR; no text on the video. Theme layer: assets/css/hero.css, assets/js/hero.js ============ -->
+<header class="stage" id="top">
+  <div class="th-cover">
+    <div class="th-backdrop" aria-hidden="true"><div class="th-backdrop-img"><div class="th-backdrop-lit"></div></div></div>
+    <div class="th-shade" aria-hidden="true"></div>
+    <div class="stage-title">
+      <h1 class="paper-title"><span class="th-t1">Playing to Their Strengths:</span> <span class="th-t2">Matching Task Objectives to Humanoid Motion-Tracker Capabilities</span></h1>
+      <div class="actions" id="actions">
+        <a class="btn btn-ghost" href="#bibtex">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 14h6"/></svg>BibTeX</a>
+      </div>
+      <div class="authors" id="authors" hidden>
+        <p class="author-list"></p>
+        <p class="affil-list"></p>
+      </div>
+    </div>
+    <span class="th-cue" aria-hidden="true"></span>
+  </div>
+  <div class="hero">
+    <span class="th-pill" aria-hidden="true">Real robot · online</span>
+    <figure class="clip hero-clip">
+      <video id="hero-video" src="media/g1-stairs-then-box-tag.mp4?v=81683578" poster="media/poster/g1-stairs-then-box-tag.jpg?v=80bb4e50"
+             autoplay muted loop playsinline preload="auto" width="1280" height="720"></video>
+      <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: online G1 run, climb stairs, then carry a box to a side table"></button>
+    </figure>
+    <p class="hero-cap">Online G1 run: climb stairs, then carry a box to a side table.</p>
+  </div>
+  <p class="tldr">Each pretrained motion tracker alone fails at some activity of a long humanoid task. MATCHA (<b>MA</b>tching <b>T</b>ask Objectives to the <b>C</b>apabilities of <b>H</b>umanoid Motion Tr<b>A</b>ckers), a learned scheduler, chooses every 0.2&#8239;s which frozen tracker runs and from which frame of the reference it starts, guided by objective weights that state what matters without naming a tracker.</p>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- ============ Real robot: the teaser runs (dark, right below the hero) ============ -->
+  <section class="worlds" id="real-robot" aria-labelledby="real-robot-h">
+    <div class="wrap">
+      <p class="eyebrow light">Real robot</p>
+      <h2 id="real-robot-h" class="h-display">MATCHA runs online on a Unitree G1</h2>
+      <p class="lede">It climbs and descends stairs, carries boxes, dances, knocks, pushes a door open, and draws in the air, without perceiving the box or the door. On ten short references, each run three times online, it completes 28 of 30 runs; the privileged hard switch, given each reference&rsquo;s annotated segments and a hand-written capability table, completes 14.</p>
+      <div class="compare trio">
+        <figure class="clip clip-lg">
+          <video src="media/g1-stairs-then-heart-tag.mp4?v=e27d21cb" poster="media/poster/g1-stairs-then-heart-tag.jpg?v=503087f7"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: climb stairs, then draw a heart, traced by a virtual pen tip"></button>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-box-then-knock-tag.mp4?v=8617c3f2" poster="media/poster/g1-box-then-knock-tag.jpg?v=6853592e"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: carry a box, then knock; a person opens the door"></button>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-step-down-push-door-tag.mp4?v=dfc49d53" poster="media/poster/g1-step-down-push-door-tag.jpg?v=5dc3554e"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: step down, then push a door open"></button>
+        </figure>
+      </div>
+      <p class="cap">Large clip: precise foot placement to climb stairs, then accurate wrist tracking to draw a heart, traced by a virtual pen tip. Small clips: carry a box, then knock (a person opens the door); step down, then push a door open. An LLM agent supplies the weights of the heart, knock, and stairs-then-box runs.</p>
+    </div>
+  </section>
+
+  <!-- demo:blk -->
+  <!-- ============ Interactive demo: pick 1-3 activities, play the recorded MuJoCo run of MATCHA on that chain in 3D (unnumbered, between the real-robot band and 01 Problem).
+       demo.js + demo.css; this markup is the no-JS / no-WebGL state: poster, disabled chips, the default run's complete timeline. ============ -->
+  <section class="section alt dmo" id="compose" aria-labelledby="compose-h" data-dmo data-dmo-v="1209dm3" data-dmo-play="play">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="eyebrow">Simulation &middot; MuJoCo</p>
+        <h2 id="compose-h">Interactive demo</h2>
+        <p class="sec-text">Pick up to three activities. Each order is a run of MATCHA.</p>
+      </header>
+      <div class="dmo-board">
+        <div class="dmo-chips" role="group" aria-label="Activities, in the order picked">
+          <button type="button" class="dmo-chip is-on" data-k="U" aria-pressed="true" disabled><span class="dmo-n">3</span>Climb stairs</button>
+          <button type="button" class="dmo-chip is-on" data-k="D" aria-pressed="true" disabled><span class="dmo-n">1</span>Step down</button>
+          <button type="button" class="dmo-chip is-on" data-k="B" aria-pressed="true" disabled><span class="dmo-n">2</span>Carry a box</button>
+          <button type="button" class="dmo-chip" data-k="W" aria-pressed="false" disabled><span class="dmo-n"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 2.5v7M2.5 6h7"/></svg></span>Draw a heart</button>
+        </div>
+        <div class="dmo-view">
+          <img class="dmo-pd" src="media/demo/poster.jpg?v=dfe4b081" width="1600" height="800" alt="" loading="lazy" decoding="async"><img class="dmo-pm" src="media/demo/poster-m.jpg?v=2e4bd5f4" width="960" height="720" alt="" loading="lazy" decoding="async">
+        </div>
+        <div class="dmo-act">
+          <button type="button" class="dmo-pill dmo-shuffle" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 7h3.2c2.2 0 3.4 1.1 4.6 2.9l1.4 2.2c1.2 1.8 2.4 2.9 4.6 2.9h3.2M3.5 17h3.2c1.5 0 2.5-.5 3.4-1.4M13.9 8.4c.9-.9 1.9-1.4 3.4-1.4h3.2M18 4.5 20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5"/></svg>Shuffle</button>
+          <button type="button" class="dmo-play" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M8 5v14l11-7z"/><path class="i-replay" d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"/></svg></button>
+        </div>
+        <div class="dmo-tl">
+          <div class="dmo-ks" aria-hidden="true"><span class="dmo-k">Reference</span><span class="dmo-k">Tracker in control</span></div>
+          <div class="dmo-lanes">
+            <div class="dmo-segs"><span class="dmo-seg" style="left:0.000%;width:15.727%"><i>1</i><span class="dmo-st">Step down</span></span><span class="dmo-seg" style="left:15.727%;width:65.364%"><i>2</i><span class="dmo-st">Carry a box</span></span><span class="dmo-seg" style="left:81.091%;width:18.909%"><i>3</i><span class="dmo-st">Climb stairs</span></span></div>
+            <div class="dmo-bar-t"><span class="dmo-runs"><i class="dmo-run" style="left:0.000%;width:10.000%;--c:var(--scenebot)"></i><i class="dmo-run" style="left:10.000%;width:75.455%;--c:var(--hero-s)"></i><i class="dmo-run" style="left:85.455%;width:11.818%;--c:var(--scenebot)"></i><i class="dmo-run" style="left:97.273%;width:2.727%;--c:var(--hero-s)"></i></span><i class="dmo-veil"></i></div>
+            <div class="dmo-rls" aria-hidden="true"><span class="dmo-rl" style="left:0.000%">SceneBot</span><span class="dmo-rl" style="left:10.000%">HERO-S</span><span class="dmo-rl" style="left:85.455%">SceneBot</span><span class="dmo-rl" style="left:97.273%" hidden>HERO-S</span></div>
+            <i class="dmo-ph" aria-hidden="true"></i>
+          </div>
+          <p class="dmo-now"><i style="--c:var(--scenebot)"></i><b>SceneBot</b> <b class="dmo-tn">0.0</b> / 22.0 s</p>
+          <p class="dmo-leg" aria-hidden="true"><span><i style="--c:var(--scenebot)"></i>SceneBot</span><span><i style="--c:var(--hero-s)"></i>HERO-S</span></p>
+        </div>
+        <p class="dmo-alt" aria-live="polite">Step down, then carry a box, then climb stairs: a 22.0 s MuJoCo run of MATCHA. Tracker in control: SceneBot 0.0–2.2 s, HERO-S 2.2–18.8 s, SceneBot 18.8–21.4 s, HERO-S 21.4–22.0 s.</p>
+        <div class="dmo-foot">
+          <p class="dmo-note">The 3D view needs JavaScript and WebGL.</p>
+          <p class="dmo-hint" hidden>Drag to orbit.</p>
+          <div class="dmo-tools">
+            <button type="button" class="dmo-pill dmo-q dmo-ref" aria-pressed="false" disabled><i class="dmo-sw" aria-hidden="true"></i>Reference</button>
+            <button type="button" class="dmo-pill dmo-q dmo-reset" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/><circle cx="12" cy="12" r="5.5"/></svg>Reset view</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- /demo:blk -->
+
+  <!-- ============ 01 Problem: no single tracker ============ -->
+  <section class="section sheet" id="problem" aria-labelledby="problem-h">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="eyebrow">01 &middot; Problem</p>
+        <h2 id="problem-h">Long tasks need different capabilities, and no single tracker has them all</h2>
+        <p class="sec-text">Each pretrained tracker in our library excels at only some activities:</p>
+      </header>
+      <div class="cx" id="capabilities" data-cx>
+        <div class="cx-stage">
+        <figure class="cx-fig">
+          <div class="cx-chart">
+<svg class="cx-svg" viewBox="0 0 500 414" role="img" aria-labelledby="cx-svg-t" aria-describedby="cx-alt">
+<title id="cx-svg-t">Sketch of each tracker&rsquo;s strengths on six axes, with the stairs-then-heart example</title>
+<g class="cx-grid">
+<polygon class="cx-ring cx-ring-o" style="--k:0" points="432,214 341,56.4 159,56.4 68,214 159,371.6 341,371.6"/>
+<polygon class="cx-ring" style="--k:1" points="371.3,214 310.7,108.9 189.3,108.9 128.7,214 189.3,319.1 310.7,319.1"/>
+<polygon class="cx-ring" style="--k:2" points="310.7,214 280.3,161.5 219.7,161.5 189.3,214 219.7,266.5 280.3,266.5"/>
+<path class="cx-spoke" style="--k:0" d="M250 214L432 214" pathLength="1"/>
+<path class="cx-spoke" style="--k:1" d="M250 214L341 56.4" pathLength="1"/>
+<path class="cx-spoke" style="--k:2" d="M250 214L159 56.4" pathLength="1"/>
+<path class="cx-spoke" style="--k:3" d="M250 214L68 214" pathLength="1"/>
+<path class="cx-spoke" style="--k:4" d="M250 214L159 371.6" pathLength="1"/>
+<path class="cx-spoke" style="--k:5" d="M250 214L341 371.6" pathLength="1"/>
+</g>
+<g class="cx-hl">
+<path class="cx-hls" style="--k:0" d="M250 214L432 214" pathLength="1"/>
+<path class="cx-hls" style="--k:1" d="M250 214L341 56.4" pathLength="1"/>
+</g>
+<g class="cx-polys">
+<g class="cx-p" data-t="hero-s" style="--c: var(--hero-s); --i: 1"><polygon class="cx-pf" points="286.4,214 295.5,135.2 195.4,119.4 104.4,214 163.5,363.7 333.7,359" fill="#b77942" fill-opacity=".16"/><polygon class="cx-ps" points="286.4,214 295.5,135.2 195.4,119.4 104.4,214 163.5,363.7 333.7,359" pathLength="1" fill="none" stroke="#b77942" stroke-width="2" stroke-linejoin="round"/></g>
+<g class="cx-p" data-t="scenebot" style="--c: var(--scenebot); --i: 3"><polygon class="cx-pf" points="422.9,214 263.6,190.4 209.1,143.1 104.4,214 190.8,316.5 255.5,223.5" fill="#2591c4" fill-opacity=".16"/><polygon class="cx-ps" points="422.9,214 263.6,190.4 209.1,143.1 104.4,214 190.8,316.5 255.5,223.5" pathLength="1" fill="none" stroke="#2591c4" stroke-width="2" stroke-linejoin="round"/></g>
+<g class="cx-p" data-t="sonic" style="--c: var(--sonic); --i: 0"><polygon class="cx-pf" points="260.9,214 286.4,151 163.6,64.3 86.2,214 227.2,253.4 255.5,223.5" fill="#804699" fill-opacity=".16"/><polygon class="cx-ps" points="260.9,214 286.4,151 163.6,64.3 86.2,214 227.2,253.4 255.5,223.5" pathLength="1" fill="none" stroke="#804699" stroke-width="2" stroke-linejoin="round"/></g>
+<g class="cx-p" data-t="gac" style="--c: var(--gac); --i: 2"><polygon class="cx-pf" points="260.9,214 336.5,64.3 227.2,174.6 231.8,214 231.8,245.5 255.5,223.5" fill="#0c6944" fill-opacity=".16"/><polygon class="cx-ps" points="260.9,214 336.5,64.3 227.2,174.6 231.8,214 231.8,245.5 255.5,223.5" pathLength="1" fill="none" stroke="#0c6944" stroke-width="2" stroke-linejoin="round"/></g>
+</g>
+<g class="cx-mx" aria-hidden="true"><polygon class="cx-mxf" points="422.9,214 336.5,64.3 163.6,64.3 86.2,214 163.5,363.7 333.7,359"/><polygon class="cx-mxs" points="422.9,214 336.5,64.3 163.6,64.3 86.2,214 163.5,363.7 333.7,359" pathLength="1"/><text class="cx-nt cx-mt" x="410" y="166" text-anchor="start">MATCHA</text></g>
+<g class="cx-mk">
+<circle class="cx-dot is-far" data-t="scenebot" style="--c: var(--scenebot); --k:0" cx="422.9" cy="214" r="5.5" fill="#2591c4"/>
+<circle class="cx-dot" data-t="gac" style="--c: var(--gac); --k:1" cx="260.9" cy="214" r="4.2" fill="#0c6944"/>
+<circle class="cx-dot is-far" data-t="gac" style="--c: var(--gac); --k:2" cx="336.5" cy="64.3" r="5.5" fill="#0c6944"/>
+<circle class="cx-dot" data-t="scenebot" style="--c: var(--scenebot); --k:3" cx="263.6" cy="190.4" r="4.2" fill="#2591c4"/>
+</g>
+<g class="cx-bd">
+<g class="cx-badge" style="--c: var(--scenebot); --k:0"><circle class="cx-bdc" cx="422.9" cy="214" r="10.5" fill="#fff" stroke="#2591c4" stroke-width="2.6"/><text class="cx-bdn" x="422.9" y="218.3" text-anchor="middle">1</text></g>
+<g class="cx-badge" style="--c: var(--gac); --k:1"><circle class="cx-bdc" cx="336.5" cy="64.3" r="10.5" fill="#fff" stroke="#0c6944" stroke-width="2.6"/><text class="cx-bdn" x="336.5" y="68.6" text-anchor="middle">2</text></g>
+</g>
+<g class="cx-axl">
+<text class="cx-ax" data-ax="stairs" style="--k:0" x="447" y="219" text-anchor="start">Stairs</text>
+<text class="cx-ax" data-ax="wrist" style="--k:1" x="347" y="43.4" text-anchor="start">Wrist</text>
+<text class="cx-ax" data-ax="diverse" style="--k:2" x="153" y="43.4" text-anchor="end"><tspan x="153" dy="-1.05em">Diverse</tspan><tspan x="153" dy="1.05em">motion</tspan></text>
+<text class="cx-ax" data-ax="legs" style="--k:3" x="53" y="219" text-anchor="end">Legs</text>
+<text class="cx-ax" data-ax="world" style="--k:4" x="153" y="393.6" text-anchor="end">World frame</text>
+<text class="cx-ax" data-ax="box" style="--k:5" x="347" y="393.6" text-anchor="start">Box</text>
+</g>
+<g class="cx-names">
+<g class="cx-nm" data-t="sonic" style="--c: var(--sonic); --i: 0"><rect class="cx-nhit" x="27.5" y="107.8" width="70" height="34" rx="8"/><circle class="cx-nd" cx="90.5" cy="125.2" r="4.5" fill="#804699"/><text class="cx-nt" x="81.5" y="129.8" text-anchor="end">SONIC</text></g>
+<g class="cx-nm" data-t="hero-s" style="--c: var(--hero-s); --i: 1"><rect class="cx-nhit" x="206" y="312.1" width="79.6" height="34" rx="8"/><circle class="cx-nd" cx="216" cy="329.5" r="4.5" fill="#b77942"/><text class="cx-nt" x="225" y="334.1" text-anchor="start">HERO-S</text></g>
+<g class="cx-nm" data-t="gac" style="--c: var(--gac); --i: 2"><rect class="cx-nhit" x="321.5" y="112.1" width="50.8" height="34" rx="8"/><circle class="cx-nd" cx="331.5" cy="129.5" r="4.5" fill="#0c6944"/><text class="cx-nt" x="340.5" y="134.1" text-anchor="start">GAC</text></g>
+<g class="cx-nm" data-t="scenebot" style="--c: var(--scenebot); --i: 3"><rect class="cx-nhit" x="298" y="228" width="98.8" height="34" rx="8"/><circle class="cx-nd" cx="308" cy="245.4" r="4.5" fill="#2591c4"/><text class="cx-nt" x="317" y="250" text-anchor="start">SceneBot</text></g>
+</g>
+</svg>
+          </div>
+          <p class="cx-strip"><span class="cx-seg" style="--c: var(--scenebot)"><b class="cx-n">1</b><span class="cx-act">Climb stairs</span><span class="cx-vh">: </span><span class="cx-who"><i class="dot" aria-hidden="true"></i><span class="cx-wn">SceneBot</span></span></span><span class="cx-hand" aria-hidden="true"><svg viewBox="0 0 24 12"><path d="M2 6h18M15 1.5 20 6l-5 4.5"/></svg></span><span class="cx-vh">, then </span><span class="cx-seg" style="--c: var(--gac)"><b class="cx-n">2</b><span class="cx-act">Draw a heart</span><span class="cx-vh">: </span><span class="cx-who"><i class="dot" aria-hidden="true"></i><span class="cx-wn">GAC</span></span></span></p>
+          <figcaption class="cx-note">The hexagon sketches each tracker&rsquo;s strengths, as in Fig.&nbsp;2 of the paper.</figcaption>
+        </figure>
+        <ol class="cx-beats">
+          <li class="cx-beat" data-b="1" data-chip="Capabilities"><p class="cx-bt"><span class="cx-bn" aria-hidden="true">1</span>A long task needs different capabilities at different moments</p><p class="cx-bx" id="cx-bx-1">Precise foot placement on stairs, whole-body contact to move large objects, accurate wrist tracking to manipulate small ones, and faithful posture for expressive motion such as dance.</p></li>
+          <li class="cx-beat" data-b="2" data-chip="Trackers"><p class="cx-bt"><span class="cx-bn" aria-hidden="true">2</span>Each tracker covers only some</p><p class="cx-bx" id="cx-bx-2">Each reaches far on some axes and falls short on others; the cards below give each tracker&rsquo;s strength in words.</p></li>
+          <li class="cx-beat" data-b="3" data-chip="Example"><p class="cx-bt"><span class="cx-bn" aria-hidden="true">3</span>Climb stairs, then draw a heart</p><p class="cx-bx" id="cx-bx-3">The <a href="#real-robot">online run above</a> needs Stairs, then Wrist. SceneBot reaches Stairs but not Wrist; GAC reaches Wrist but not Stairs, so no single tracker covers both. None of them reliably completes such a task alone.</p></li>
+          <li class="cx-beat" data-b="4" data-chip="Composing"><p class="cx-bt"><span class="cx-bn" aria-hidden="true">4</span>Composing them</p><p class="cx-bx" id="cx-bx-4">In that run, the stairs go to SceneBot and the heart to GAC. A hand-written switch at segment boundaries faces two difficulties: a handover succeeds only if the incoming tracker can continue from the motion it inherits, and the robot can <a href="#rewinding">fall out of step</a> with the reference. So <a href="#method">MATCHA learns</a> which tracker runs, when to hand over, and where to resume the reference.</p></li>
+        </ol>
+      <ul class="trackers">
+        <li style="--c: var(--sonic)"><b><i class="dot" aria-hidden="true"></i>SONIC</b>Diverse whole-body motion such as dance; drifts in the world frame without a root-position target.</li>
+        <li style="--c: var(--hero-s)"><b><i class="dot" aria-hidden="true"></i>HERO-S</b>Accurate in the world frame; handles whole-body object interaction; rarely climbs stairs.</li>
+        <li style="--c: var(--gac)"><b><i class="dot" aria-hidden="true"></i>GAC</b>Places the wrists precisely; does not follow the legs.</li>
+        <li style="--c: var(--scenebot)"><b><i class="dot" aria-hidden="true"></i>SceneBot</b>Climbs stairs; completes no box task.</li>
+      </ul>
+        </div>
+        <div class="cx-alt" id="cx-alt">
+          <p>Six axes: Stairs, Wrist, Diverse motion, Legs, World frame, and Box. In the sketch:</p>
+          <ul>
+            <li id="cx-alt-sonic">SONIC: strong on Diverse motion and Legs; weak on Stairs, World frame, and Box.</li>
+            <li id="cx-alt-hero-s">HERO-S: strong on Legs, World frame, and Box; weak on Stairs.</li>
+            <li id="cx-alt-gac">GAC: strong on Wrist; weak on Stairs, Diverse motion, Legs, World frame, and Box.</li>
+            <li id="cx-alt-scenebot">SceneBot: strong on Stairs and Legs; weak on Wrist and Box.</li>
+            <li id="cx-alt-matcha">MATCHA: the outline through the strongest tracker on each axis.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="compare" data-sync="down-to-box">
+        <figure class="clip clip-lg">
+          <video src="media/g1-down-to-box-ours.mp4" poster="media/poster/g1-down-to-box-ours.jpg"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play the five stairs-down-to-box videos"></button>
+          <figcaption><span class="lbl">MATCHA</span><span class="out ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Completes</span></figcaption>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-down-to-box-scenebot-only.mp4" poster="media/poster/g1-down-to-box-scenebot-only.jpg"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play the five stairs-down-to-box videos"></button>
+          <figcaption><span class="lbl">SceneBot only</span><span class="out no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Does not complete</span></figcaption>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-down-to-box-hero-s-only.mp4" poster="media/poster/g1-down-to-box-hero-s-only.jpg"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play the five stairs-down-to-box videos"></button>
+          <figcaption><span class="lbl">HERO-S only</span><span class="out no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Does not complete</span></figcaption>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-down-to-box-sonic-only.mp4" poster="media/poster/g1-down-to-box-sonic-only.jpg"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play the five stairs-down-to-box videos"></button>
+          <figcaption><span class="lbl">SONIC only</span><span class="out no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Does not complete</span></figcaption>
+        </figure>
+        <figure class="clip">
+          <video src="media/g1-down-to-box-gac-only.mp4" poster="media/poster/g1-down-to-box-gac-only.jpg"
+                 muted loop playsinline preload="metadata" width="1280" height="720"></video>
+          <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play the five stairs-down-to-box videos"></button>
+          <figcaption><span class="lbl">GAC only</span><span class="out no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Does not complete</span></figcaption>
+        </figure>
+      </div>
+      <p class="cap">Same stairs-down-to-box reference on the G1, online, one run each. MATCHA descends with SceneBot and handles the box with HERO-S.</p>
+      <p class="sec-text after-media">In simulation, on new chains of held-out clips, each tracker alone fails nearly all episodes of the Box or of the Stairs set, and none completes more than 46.5% and 40.8% of long tasks in IsaacSim and MuJoCo.</p>
+    </div>
+  </section>
+
+  <!-- ============ 02 Method ============ -->
+  <section class="section alt" id="method" aria-labelledby="method-h">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="eyebrow">02 &middot; Method</p>
+        <h2 id="method-h">MATCHA: a learned scheduler between objective weights and frozen trackers</h2>
+      </header>
+      <!-- sys:blk -->
+      <ol class="systems sys">
+        <li class="sys-w">
+          <div class="sys-vis" aria-hidden="true">
+            <div class="sys-src">
+              <span class="sys-g"><svg class="sys-hp" viewBox="0 0 44 24" focusable="false"><rect class="sys-hp-f" x="1.5" y="2.5" width="41" height="19" rx="3"/><rect class="sys-hp-c" x="5" y="6" width="7" height="12" rx="1"/><rect class="sys-hp-c" x="14" y="6" width="7" height="12" rx="1"/><rect class="sys-hp-c" x="23" y="6" width="7" height="12" rx="1"/><rect class="sys-hp-on" x="32" y="6" width="7" height="12" rx="1"/></svg><span class="sys-gl">human preference</span></span>
+              <span class="sys-or">or</span>
+              <span class="sys-g"><svg class="sys-llm" viewBox="0 0 36 30" focusable="false"><path d="M8 2h20a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H17l-6 5v-5H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6z"/><circle cx="11" cy="13" r="2.2"/><circle cx="18" cy="13" r="2.2"/><circle cx="25" cy="13" r="2.2"/></svg><span class="sys-gl">LLM agent</span></span>
+            </div>
+            <span class="sys-down"></span>
+            <span class="sys-chips"><span class="sys-chip">Global</span> <span class="sys-chip">Posture</span> <span class="sys-chip">Wrist</span> <span class="sys-chip sys-on">Object</span></span>
+            <span class="sys-fl sys-fl-w"><span><span>objective</span> <span>weights</span></span></span>
+          </div>
+          <p class="sys-name"><span>System&nbsp;2</span>Objective weights</p>
+          <p class="sys-text">A user or an LLM agent weights four objectives, never naming a tracker.</p></li>
+        <li class="sys-m">
+          <div class="sys-vis" aria-hidden="true">
+            <span class="sys-q">
+              <span class="sys-qc">value of each choice</span>
+              <span class="sys-qr" style="--c: var(--sonic)"><i class="sys-dot"></i><i style="--v: #f4f8fc"></i><i style="--v: #eaf2fa"></i><i style="--v: #e0ecf7"></i><i style="--v: #d6e5f5"></i><i style="--v: #c4daf1"></i><i style="--v: #bad3ee"></i></span>
+              <span class="sys-qr" style="--c: var(--hero-s)"><i class="sys-dot"></i><i style="--v: #c3d9f0"></i><i style="--v: #b9d3ee"></i><i style="--v: #a2c4e7"></i><i style="--v: #82aedc"></i><i class="sys-pick" style="--v: #174e92"></i><i style="--v: #5590ce"></i></span>
+              <span class="sys-qr" style="--c: var(--gac)"><i class="sys-dot"></i><i style="--v: #eaf2fa"></i><i style="--v: #e0ecf7"></i><i style="--v: #d6e5f5"></i><i style="--v: #ccdff3"></i><i style="--v: #a6c7e8"></i><i style="--v: #afcceb"></i></span>
+              <span class="sys-qr" style="--c: var(--scenebot)"><i class="sys-dot"></i><i style="--v: #e0ecf7"></i><i style="--v: #d6e5f5"></i><i style="--v: #cddff3"></i><i style="--v: #b2cfec"></i><i style="--v: #9cbfe5"></i><i style="--v: #a2c4e7"></i></span>
+              <span class="sys-ax"><span>3&#8239;s back</span> <span>now</span></span>
+            </span>
+            <span class="sys-fl sys-fl-m"><span><span>tracker</span> <span>+ start frame</span></span></span>
+            <span class="sys-loop"><span>robot state</span></span>
+          </div>
+          <p class="sys-name">MATCHA</p>
+          <p class="sys-text">Every 0.2&#8239;s, it picks a tracker and a start frame, up to 3&#8239;s back.</p></li>
+        <li class="sys-t">
+          <div class="sys-vis" aria-hidden="true">
+            <span class="sys-trk">
+              <span class="sys-tile" style="--c: var(--sonic)"><img src="assets/fig/ov/trk-sonic.webp" alt="" width="300" height="442" decoding="async"><span class="sys-tn">SONIC</span></span>
+              <span class="sys-tile sys-pick" style="--c: var(--hero-s)"><img src="assets/fig/ov/trk-heros.webp" alt="" width="300" height="442" decoding="async"><span class="sys-tn">HERO-S</span></span>
+              <span class="sys-tile" style="--c: var(--gac)"><img src="assets/fig/ov/trk-gac.webp" alt="" width="300" height="442" decoding="async"><span class="sys-tn">GAC</span></span>
+              <span class="sys-tile" style="--c: var(--scenebot)"><img src="assets/fig/ov/trk-scenebot.webp" alt="" width="300" height="442" decoding="async"><span class="sys-tn">SceneBot</span></span>
+            </span>
+            <span class="sys-fl sys-fl-t"><span><span>joint targets</span> <span>+ PD gains</span></span></span>
+            <span class="sys-bot"><img src="assets/fig/ov/g1.webp" alt="" width="400" height="677" decoding="async"><span class="sys-tn">Unitree G1</span></span>
+          </div>
+          <p class="sys-name"><span>System&nbsp;0</span>Frozen trackers</p>
+          <p class="sys-text">The chosen tracker turns the reference into joint targets and PD gains.</p></li>
+      </ol>
+      <!-- /sys:blk -->
+      <p class="note">MATCHA learns in IsaacSim only, on two-segment units built from training clips with randomized objective weights, using branched rollouts that keep the tracker, switch, or rewind from the same simulator state.</p>
+      <div class="mo-explainer" data-mo-explainer><!-- ex:media --><template data-mo-ex-media><video src="media/how-matcha-decides.mp4?v=h10cce44e" poster="media/poster/how-matcha-decides.jpg?v=h6ae00ba6" width="960" height="540" muted playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><img data-end src="media/poster/how-matcha-decides-end.jpg?v=h2ee9e45d" width="960" height="540" alt=""></template><!-- /ex:media --></div>
+      <!-- fov:fig -->
+      <figure class="fig fig-wide fov" id="overview" data-fov>
+        <div class="fov-board">
+        <div class="fov-cv" role="img" aria-label="Fig. 2, system overview">
+<div class="fov-p fov-pa"><div class="fov-bg fov-e1"></div>
+<svg class="fov-s" viewBox="0 0 498 538" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(a)</tspan> Input: reference and objective weights</text>
+<text class="fov-t20 fov-ink fov-e1" x="104" y="361" text-anchor="end" style="--d:560ms">reference</text>
+<g class="fov-strip">
+<rect class="fov-seg fov-e1" x="113.2" y="343" width="62.04" height="26" rx="4"/>
+<rect class="fov-seg fov-e1" x="177.64" y="343" width="90.5" height="26" rx="4"/>
+<rect class="fov-seg fov-e1" x="270.53" y="343" width="155.2" height="26" rx="4"/>
+<rect class="fov-seg fov-e1" x="428.13" y="343" width="56.67" height="26" rx="4"/>
+<text class="fov-t20 fov-seg-t fov-e1" x="144.22" y="361" text-anchor="middle" style="--d:820ms">hand</text>
+<text class="fov-t20 fov-seg-t fov-e1" x="222.88" y="361" text-anchor="middle" style="--d:930ms">approach</text>
+<text class="fov-t20 fov-seg-t fov-e1" x="313.36" y="361" text-anchor="middle" style="--d:1040ms">carry</text>
+<text class="fov-t20 fov-seg-t fov-e1" x="456.47" y="361" text-anchor="middle" style="--d:1150ms">walk</text>
+</g>
+<g class="fov-win-g fov-e1" style="--d:1650ms">
+<rect class="fov-win" x="348.27" y="339.5" width="40.27" height="33"/>
+</g>
+<rect class="fov-winpulse" x="348.27" y="339.5" width="40.27" height="33"/>
+<rect class="fov-rwspan" x="380.49" y="339.5" width="8.05" height="33"/>
+<text class="fov-t20 fov-blue fov-e1" x="484" y="333" text-anchor="end" style="--d:1750ms">candidate start frames (last 3&#8239;s)</text>
+<path class="fov-now-tri fov-e1" style="--d:1750ms" d="M388.54 373.5L382.54 384.5L394.54 384.5Z"/>
+<text class="fov-t20 fov-red fov-e1" x="402" y="389" style="--d:1800ms">now (<tspan class="fov-m">c</tspan><tspan class="fov-sub" dy="4">d</tspan><tspan dy="-4">)</tspan></text>
+<g class="fov-pd" style="--pd:8.05">
+<g class="fov-e1" style="--d:1700ms"><path class="fov-pd-ln" d="M380.49 337V375"/></g>
+</g>
+<text class="fov-t20 fov-blue fov-e1" x="366" y="389" text-anchor="end" style="--d:1850ms">chosen start (<tspan class="fov-m">p</tspan><tspan class="fov-sub" dy="4">d</tspan><tspan dy="-4">)</tspan></text>
+<text class="fov-t20 fov-ink fov-e1" x="104" y="423" text-anchor="end" style="--d:1000ms">Global</text>
+<rect class="fov-slot fov-e1" x="113.2" y="407.5" width="62.04" height="17" rx="2" style="--d:1000ms"/>
+<rect class="fov-slot fov-e1" x="177.64" y="407.5" width="90.5" height="17" rx="2" style="--d:1000ms"/>
+<rect class="fov-gold fov-e1 fov-grow" x="177.64" y="407.5" width="90.5" height="17" rx="2" style="--d:665ms"/>
+<rect class="fov-slot fov-e1" x="270.53" y="407.5" width="155.2" height="17" rx="2" style="--d:1000ms"/>
+<rect class="fov-slot fov-e1" x="428.13" y="407.5" width="56.67" height="17" rx="2" style="--d:1000ms"/>
+<rect class="fov-gold fov-e1 fov-grow" x="428.13" y="407.5" width="56.67" height="17" rx="2" style="--d:755ms"/>
+<text class="fov-t20 fov-ink fov-e1" x="104" y="446" text-anchor="end" style="--d:1080ms">Posture</text>
+<rect class="fov-slot fov-e1" x="113.2" y="430.5" width="62.04" height="17" rx="2" style="--d:1080ms"/>
+<rect class="fov-slot fov-e1" x="177.64" y="430.5" width="90.5" height="17" rx="2" style="--d:1080ms"/>
+<rect class="fov-slot fov-e1" x="270.53" y="430.5" width="155.2" height="17" rx="2" style="--d:1080ms"/>
+<rect class="fov-slot fov-e1" x="428.13" y="430.5" width="56.67" height="17" rx="2" style="--d:1080ms"/>
+<text class="fov-t20 fov-ink fov-e1" x="104" y="469" text-anchor="end" style="--d:1160ms">Wrist</text>
+<rect class="fov-slot fov-e1" x="113.2" y="453.5" width="62.04" height="17" rx="2" style="--d:1160ms"/>
+<rect class="fov-gold fov-e1 fov-grow" x="113.2" y="453.5" width="62.04" height="17" rx="2" style="--d:760ms"/>
+<rect class="fov-slot fov-e1" x="177.64" y="453.5" width="90.5" height="17" rx="2" style="--d:1160ms"/>
+<rect class="fov-slot fov-e1" x="270.53" y="453.5" width="155.2" height="17" rx="2" style="--d:1160ms"/>
+<rect class="fov-slot fov-e1" x="428.13" y="453.5" width="56.67" height="17" rx="2" style="--d:1160ms"/>
+<text class="fov-t20 fov-ink fov-e1" x="104" y="492" text-anchor="end" style="--d:1240ms">Object</text>
+<rect class="fov-slot fov-e1" x="113.2" y="476.5" width="62.04" height="17" rx="2" style="--d:1240ms"/>
+<rect class="fov-slot fov-e1" x="177.64" y="476.5" width="90.5" height="17" rx="2" style="--d:1240ms"/>
+<rect class="fov-slot fov-e1" x="270.53" y="476.5" width="155.2" height="17" rx="2" style="--d:1240ms"/>
+<rect class="fov-gold fov-e1 fov-grow" x="270.53" y="476.5" width="155.2" height="17" rx="2" style="--d:920ms"/>
+<rect class="fov-slot fov-e1" x="428.13" y="476.5" width="56.67" height="17" rx="2" style="--d:1240ms"/>
+<text class="fov-t20 fov-mut fov-e1" x="16" y="520" style="--d:1450ms">objective weights per segment (one-hot)</text>
+</svg>
+<div class="fov-vw fov-pose fov-e1" data-loop="hand" style="left:14.556%;top:11.658%;width:22.859%;height:46.335%;--d:260ms"><video src="media/fig/ov-ref-hand.mp4?v=h6415c057" poster="media/poster/fig/ov-ref-hand.jpg?v=hd3875617" width="274" height="600" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><img class="fov-vpost" src="media/poster/fig/ov-ref-hand.jpg?v=hd3875617" width="274" height="600" alt="" aria-hidden="true"></div>
+<div class="fov-vw fov-pose fov-e1" data-loop="pick" style="left:28.42%;top:11.658%;width:33.371%;height:46.335%;--d:350ms"><video src="media/fig/ov-ref-pick.mp4?v=h594f3867" poster="media/poster/fig/ov-ref-pick.jpg?v=h38f4b6d0" width="400" height="600" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><img class="fov-vpost" src="media/poster/fig/ov-ref-pick.jpg?v=h38f4b6d0" width="400" height="600" alt="" aria-hidden="true"></div>
+<div class="fov-vw fov-pose fov-e1" data-loop="carry" style="left:52.246%;top:11.658%;width:33.872%;height:46.335%;--d:440ms"><video src="media/fig/ov-ref-carry.mp4?v=hb0b93449" poster="media/poster/fig/ov-ref-carry.jpg?v=h2912c5b9" width="406" height="600" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><img class="fov-vpost" src="media/poster/fig/ov-ref-carry.jpg?v=h2912c5b9" width="406" height="600" alt="" aria-hidden="true"></div>
+<div class="fov-vw fov-pose fov-e1" data-loop="walk" style="left:79.617%;top:11.658%;width:20.19%;height:46.335%;--d:530ms"><video src="media/fig/ov-ref-walk.mp4?v=hd4450b88" poster="media/poster/fig/ov-ref-walk.jpg?v=he52b1a7f" width="242" height="600" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><img class="fov-vpost" src="media/poster/fig/ov-ref-walk.jpg?v=he52b1a7f" width="242" height="600" alt="" aria-hidden="true"></div>
+</div>
+<div class="fov-p fov-pb"><div class="fov-bg fov-e1"></div>
+<svg class="fov-s fov-bw" viewBox="0 0 672 538" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(b)</tspan> Scheduler: one decision every 0.2&#8239;s</text>
+<circle class="fov-tickdot" cx="458.91" cy="30" r="5" style="--ox:458.91px;--oy:30px"/>
+<defs><linearGradient id="fov-sgw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#d4e3f6" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<g class="fov-inp fov-ch-ref fov-e1">
+<rect class="fov-chb" x="24" y="98" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpw0"><rect class="" x="24" y="98" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpw0)"><rect class="fov-sw" x="-56" y="98" width="80" height="56" fill="url(#fov-sgw)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="93" y="133" text-anchor="middle">reference</text>
+</g>
+<g class="fov-inp fov-ch-rs fov-e1">
+<rect class="fov-chb" x="24" y="174" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpw1"><rect class="" x="24" y="174" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpw1)"><rect class="fov-sw" x="-56" y="174" width="80" height="56" fill="url(#fov-sgw)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="93" y="209" text-anchor="middle">robot state</text>
+</g>
+<g class="fov-inp fov-ch-ow fov-e1">
+<rect class="fov-chb" x="24" y="250" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpw2"><rect class="" x="24" y="250" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpw2)"><rect class="fov-sw" x="-56" y="250" width="80" height="56" fill="url(#fov-sgw)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="93" y="275.5" text-anchor="middle"><tspan x="93">objective</tspan><tspan x="93" dy="19">weights</tspan></text>
+</g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M164 126H174"/><path class="fov-ah" d="M180 126L172.5 129.15L174.6 126L172.5 122.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M162 126H174"/><path class="fov-ah fov-ah-blue" d="M180 126L172.5 129.15L174.6 126L172.5 122.85Z"/></g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M164 202H174"/><path class="fov-ah" d="M180 202L172.5 205.15L174.6 202L172.5 198.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M162 202H174"/><path class="fov-ah fov-ah-blue" d="M180 202L172.5 205.15L174.6 202L172.5 198.85Z"/></g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M164 278H174"/><path class="fov-ah" d="M180 278L172.5 281.15L174.6 278L172.5 274.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M162 278H174"/><path class="fov-ah fov-ah-blue" d="M180 278L172.5 281.15L174.6 278L172.5 274.85Z"/></g>
+<g class="fov-q fov-e1">
+<polygon class="fov-qp" points="184,303 280,263 280,143 184,103"/>
+<polygon class="fov-qg" points="184,303 280,263 280,143 184,103"/>
+<text class="fov-qt" x="233" y="212" text-anchor="middle">Q</text>
+</g>
+<g class="fov-e1 fov-qout" style="--d:1000ms"><path class="fov-ln" d="M287 203H314"/><path class="fov-ah" d="M320 203L312.5 206.15L314.6 203L312.5 199.85Z"/></g>
+<path class="fov-brk fov-e1" style="--d:1050ms" d="M326.5 305H323V101H326.5"/>
+<g class="fov-e1" style="--d:820ms"><rect class="fov-hp-frame" x="40.5" y="397.5" width="41" height="21"/><rect class="fov-hp-off" x="41.8" y="398" width="8.4" height="20"/><rect class="fov-hp-off" x="51.8" y="398" width="8.4" height="20"/><rect class="fov-hp-off" x="61.8" y="398" width="8.4" height="20"/><rect class="fov-hp-on" x="71.8" y="398" width="8.4" height="20"/></g>
+<g class="fov-e1" style="--d:880ms"><path class="fov-llm" d="M141 392h26a7 7 0 0 1 7 7v16a7 7 0 0 1 -7 7h-14l-7 8v-8h-5a7 7 0 0 1 -7 -7v-16a7 7 0 0 1 7 -7z"/><circle class="fov-llm-dot" cx="145" cy="407" r="2.6"/><circle class="fov-llm-dot" cx="154" cy="407" r="2.6"/><circle class="fov-llm-dot" cx="163" cy="407" r="2.6"/></g>
+<text class="fov-t20 fov-ink fov-e1" x="107.5" y="415" text-anchor="middle" style="--d:850ms">or</text>
+<text class="fov-t20 fov-ink fov-e1" x="61" y="453" text-anchor="middle" style="--d:820ms"><tspan x="61">human</tspan><tspan x="61" dy="20">preference</tspan></text>
+<text class="fov-t20 fov-ink fov-e1" x="154" y="453" text-anchor="middle" style="--d:880ms"><tspan x="154">LLM</tspan><tspan x="154" dy="20">agent</tspan></text>
+<g class="fov-e1" style="--d:950ms"><path class="fov-ln fov-ln-gold" d="M61 395V312"/><path class="fov-ah fov-ah-gold" d="M61 306L64.15 313.5L61 311.4L57.85 313.5Z"/></g>
+<g class="fov-e1" style="--d:950ms"><path class="fov-ln fov-ln-gold" d="M154 378V312"/><path class="fov-ah fov-ah-gold" d="M154 306L157.15 313.5L154 311.4L150.85 313.5Z"/></g>
+<g class="fov-row" data-t="sonic">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="422.8" y="129.5" text-anchor="end" style="--d:0ms">SONIC</text>
+<rect class="fov-sq fov-e1" x="427.83" y="113.9" width="16.2" height="16.2" style="fill:#804699;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="453.6" y="98" width="206.92" height="48" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="454.6" y="99" width="5.45" height="46" style="fill:#f4f8fc;--t:1670;--r:0"/>
+<rect class="fov-cell" x="461.25" y="99" width="5.45" height="46" style="fill:#f2f7fc;--t:1640;--r:0"/>
+<rect class="fov-cell" x="467.9" y="99" width="5.45" height="46" style="fill:#f1f6fb;--t:1610;--r:0"/>
+<rect class="fov-cell" x="474.55" y="99" width="5.45" height="46" style="fill:#eff5fb;--t:1580;--r:0"/>
+<rect class="fov-cell" x="481.2" y="99" width="5.45" height="46" style="fill:#edf4fa;--t:1550;--r:0"/>
+<rect class="fov-cell" x="487.84" y="99" width="5.45" height="46" style="fill:#ecf3fa;--t:1520;--r:0"/>
+<rect class="fov-cell" x="494.49" y="99" width="5.45" height="46" style="fill:#eaf2fa;--t:1490;--r:0"/>
+<rect class="fov-cell" x="501.14" y="99" width="5.45" height="46" style="fill:#e9f1f9;--t:1460;--r:0"/>
+<rect class="fov-cell" x="507.79" y="99" width="5.45" height="46" style="fill:#e7f0f9;--t:1430;--r:0"/>
+<rect class="fov-cell" x="514.44" y="99" width="5.45" height="46" style="fill:#e5eff8;--t:1400;--r:0"/>
+<rect class="fov-cell" x="521.09" y="99" width="5.45" height="46" style="fill:#e4eef8;--t:1370;--r:0"/>
+<rect class="fov-cell" x="527.74" y="99" width="5.45" height="46" style="fill:#e2edf8;--t:1340;--r:0"/>
+<rect class="fov-cell" x="534.39" y="99" width="5.45" height="46" style="fill:#e0ecf7;--t:1310;--r:0"/>
+<rect class="fov-cell" x="541.04" y="99" width="5.45" height="46" style="fill:#dfebf7;--t:1280;--r:0"/>
+<rect class="fov-cell" x="547.69" y="99" width="5.45" height="46" style="fill:#ddeaf7;--t:1250;--r:0"/>
+<rect class="fov-cell" x="554.33" y="99" width="5.45" height="46" style="fill:#dbe9f6;--t:1220;--r:0"/>
+<rect class="fov-cell" x="560.98" y="99" width="5.45" height="46" style="fill:#dae8f6;--t:1190;--r:0"/>
+<rect class="fov-cell" x="567.63" y="99" width="5.45" height="46" style="fill:#d8e7f5;--t:1160;--r:0"/>
+<rect class="fov-cell" x="574.28" y="99" width="5.45" height="46" style="fill:#d6e5f5;--t:1130;--r:0"/>
+<rect class="fov-cell" x="580.93" y="99" width="5.45" height="46" style="fill:#d5e4f5;--t:1100;--r:0"/>
+<rect class="fov-cell" x="587.58" y="99" width="5.45" height="46" style="fill:#d3e3f4;--t:1070;--r:0"/>
+<rect class="fov-cell" x="594.23" y="99" width="5.45" height="46" style="fill:#d0e1f3;--t:1040;--r:0"/>
+<rect class="fov-cell" x="600.88" y="99" width="5.45" height="46" style="fill:#cddff3;--t:1010;--r:0"/>
+<rect class="fov-cell" x="607.53" y="99" width="5.45" height="46" style="fill:#c9ddf2;--t:980;--r:0"/>
+<rect class="fov-cell" x="614.18" y="99" width="5.45" height="46" style="fill:#c4daf1;--t:830;--r:0"/>
+<rect class="fov-cell" x="620.82" y="99" width="5.45" height="46" style="fill:#bed6ef;--t:680;--r:0"/>
+<rect class="fov-cell" x="627.47" y="99" width="5.45" height="46" style="fill:#bad4ee;--t:530;--r:0"/>
+<rect class="fov-cell" x="634.12" y="99" width="5.45" height="46" style="fill:#b5d0ed;--t:380;--r:0"/>
+<rect class="fov-cell" x="640.77" y="99" width="5.45" height="46" style="fill:#b4d0ec;--t:230;--r:0"/>
+<rect class="fov-cell" x="647.42" y="99" width="5.45" height="46" style="fill:#b6d1ed;--t:80;--r:0"/>
+<rect class="fov-cell fov-c0" x="654.07" y="99" width="5.45" height="46" style="fill:#bad3ee;--t:0;--r:0"/>
+</g>
+<g class="fov-row" data-t="gac">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="422.8" y="183.5" text-anchor="end" style="--d:0ms">GAC</text>
+<rect class="fov-sq fov-e1" x="427.83" y="167.9" width="16.2" height="16.2" style="fill:#0c6944;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="453.6" y="152" width="206.92" height="48" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="454.6" y="153" width="5.45" height="46" style="fill:#eaf2fa;--t:1670;--r:1"/>
+<rect class="fov-cell" x="461.25" y="153" width="5.45" height="46" style="fill:#e9f1f9;--t:1640;--r:1"/>
+<rect class="fov-cell" x="467.9" y="153" width="5.45" height="46" style="fill:#e7f0f9;--t:1610;--r:1"/>
+<rect class="fov-cell" x="474.55" y="153" width="5.45" height="46" style="fill:#e5eff8;--t:1580;--r:1"/>
+<rect class="fov-cell" x="481.2" y="153" width="5.45" height="46" style="fill:#e4eef8;--t:1550;--r:1"/>
+<rect class="fov-cell" x="487.84" y="153" width="5.45" height="46" style="fill:#e2edf8;--t:1520;--r:1"/>
+<rect class="fov-cell" x="494.49" y="153" width="5.45" height="46" style="fill:#e0ecf7;--t:1490;--r:1"/>
+<rect class="fov-cell" x="501.14" y="153" width="5.45" height="46" style="fill:#dfebf7;--t:1460;--r:1"/>
+<rect class="fov-cell" x="507.79" y="153" width="5.45" height="46" style="fill:#ddeaf7;--t:1430;--r:1"/>
+<rect class="fov-cell" x="514.44" y="153" width="5.45" height="46" style="fill:#dbe9f6;--t:1400;--r:1"/>
+<rect class="fov-cell" x="521.09" y="153" width="5.45" height="46" style="fill:#dae8f6;--t:1370;--r:1"/>
+<rect class="fov-cell" x="527.74" y="153" width="5.45" height="46" style="fill:#d8e7f5;--t:1340;--r:1"/>
+<rect class="fov-cell" x="534.39" y="153" width="5.45" height="46" style="fill:#d6e5f5;--t:1310;--r:1"/>
+<rect class="fov-cell" x="541.04" y="153" width="5.45" height="46" style="fill:#d5e4f5;--t:1280;--r:1"/>
+<rect class="fov-cell" x="547.69" y="153" width="5.45" height="46" style="fill:#d3e3f4;--t:1250;--r:1"/>
+<rect class="fov-cell" x="554.33" y="153" width="5.45" height="46" style="fill:#d2e2f4;--t:1220;--r:1"/>
+<rect class="fov-cell" x="560.98" y="153" width="5.45" height="46" style="fill:#d0e1f3;--t:1190;--r:1"/>
+<rect class="fov-cell" x="567.63" y="153" width="5.45" height="46" style="fill:#cee0f3;--t:1160;--r:1"/>
+<rect class="fov-cell" x="574.28" y="153" width="5.45" height="46" style="fill:#ccdff3;--t:1130;--r:1"/>
+<rect class="fov-cell" x="580.93" y="153" width="5.45" height="46" style="fill:#c9ddf2;--t:1100;--r:1"/>
+<rect class="fov-cell" x="587.58" y="153" width="5.45" height="46" style="fill:#c6dbf1;--t:1070;--r:1"/>
+<rect class="fov-cell" x="594.23" y="153" width="5.45" height="46" style="fill:#c2d8f0;--t:1040;--r:1"/>
+<rect class="fov-cell" x="600.88" y="153" width="5.45" height="46" style="fill:#bcd5ef;--t:1010;--r:1"/>
+<rect class="fov-cell" x="607.53" y="153" width="5.45" height="46" style="fill:#b2cfec;--t:980;--r:1"/>
+<rect class="fov-cell" x="614.18" y="153" width="5.45" height="46" style="fill:#a6c7e8;--t:830;--r:1"/>
+<rect class="fov-cell" x="620.82" y="153" width="5.45" height="46" style="fill:#9fc1e6;--t:680;--r:1"/>
+<rect class="fov-cell" x="627.47" y="153" width="5.45" height="46" style="fill:#9dc0e5;--t:530;--r:1"/>
+<rect class="fov-cell" x="634.12" y="153" width="5.45" height="46" style="fill:#a0c2e6;--t:380;--r:1"/>
+<rect class="fov-cell" x="640.77" y="153" width="5.45" height="46" style="fill:#a5c6e8;--t:230;--r:1"/>
+<rect class="fov-cell" x="647.42" y="153" width="5.45" height="46" style="fill:#abcaea;--t:80;--r:1"/>
+<rect class="fov-cell fov-c0" x="654.07" y="153" width="5.45" height="46" style="fill:#afcceb;--t:0;--r:1"/>
+</g>
+<g class="fov-row" data-t="scenebot">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="422.8" y="237.5" text-anchor="end" style="--d:0ms">SceneBot</text>
+<rect class="fov-sq fov-e1" x="427.83" y="221.9" width="16.2" height="16.2" style="fill:#2591c4;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="453.6" y="206" width="206.92" height="48" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="454.6" y="207" width="5.45" height="46" style="fill:#e0ecf7;--t:1670;--r:2"/>
+<rect class="fov-cell" x="461.25" y="207" width="5.45" height="46" style="fill:#dfebf7;--t:1640;--r:2"/>
+<rect class="fov-cell" x="467.9" y="207" width="5.45" height="46" style="fill:#ddeaf7;--t:1610;--r:2"/>
+<rect class="fov-cell" x="474.55" y="207" width="5.45" height="46" style="fill:#dbe9f6;--t:1580;--r:2"/>
+<rect class="fov-cell" x="481.2" y="207" width="5.45" height="46" style="fill:#dae8f6;--t:1550;--r:2"/>
+<rect class="fov-cell" x="487.84" y="207" width="5.45" height="46" style="fill:#d8e7f5;--t:1520;--r:2"/>
+<rect class="fov-cell" x="494.49" y="207" width="5.45" height="46" style="fill:#d6e5f5;--t:1490;--r:2"/>
+<rect class="fov-cell" x="501.14" y="207" width="5.45" height="46" style="fill:#d5e4f5;--t:1460;--r:2"/>
+<rect class="fov-cell" x="507.79" y="207" width="5.45" height="46" style="fill:#d3e3f4;--t:1430;--r:2"/>
+<rect class="fov-cell" x="514.44" y="207" width="5.45" height="46" style="fill:#d2e2f4;--t:1400;--r:2"/>
+<rect class="fov-cell" x="521.09" y="207" width="5.45" height="46" style="fill:#d0e1f3;--t:1370;--r:2"/>
+<rect class="fov-cell" x="527.74" y="207" width="5.45" height="46" style="fill:#cee0f3;--t:1340;--r:2"/>
+<rect class="fov-cell" x="534.39" y="207" width="5.45" height="46" style="fill:#cddff3;--t:1310;--r:2"/>
+<rect class="fov-cell" x="541.04" y="207" width="5.45" height="46" style="fill:#cbdef2;--t:1280;--r:2"/>
+<rect class="fov-cell" x="547.69" y="207" width="5.45" height="46" style="fill:#c8ddf2;--t:1250;--r:2"/>
+<rect class="fov-cell" x="554.33" y="207" width="5.45" height="46" style="fill:#c6dbf1;--t:1220;--r:2"/>
+<rect class="fov-cell" x="560.98" y="207" width="5.45" height="46" style="fill:#c2d8f0;--t:1190;--r:2"/>
+<rect class="fov-cell" x="567.63" y="207" width="5.45" height="46" style="fill:#bcd5ef;--t:1160;--r:2"/>
+<rect class="fov-cell" x="574.28" y="207" width="5.45" height="46" style="fill:#b2cfec;--t:1130;--r:2"/>
+<rect class="fov-cell" x="580.93" y="207" width="5.45" height="46" style="fill:#a3c4e7;--t:1100;--r:2"/>
+<rect class="fov-cell" x="587.58" y="207" width="5.45" height="46" style="fill:#97bce3;--t:1070;--r:2"/>
+<rect class="fov-cell" x="594.23" y="207" width="5.45" height="46" style="fill:#8fb7e1;--t:1040;--r:2"/>
+<rect class="fov-cell" x="600.88" y="207" width="5.45" height="46" style="fill:#8fb7e1;--t:1010;--r:2"/>
+<rect class="fov-cell" x="607.53" y="207" width="5.45" height="46" style="fill:#94bae2;--t:980;--r:2"/>
+<rect class="fov-cell" x="614.18" y="207" width="5.45" height="46" style="fill:#9cbfe5;--t:830;--r:2"/>
+<rect class="fov-cell" x="620.82" y="207" width="5.45" height="46" style="fill:#a3c4e7;--t:680;--r:2"/>
+<rect class="fov-cell" x="627.47" y="207" width="5.45" height="46" style="fill:#a7c7e8;--t:530;--r:2"/>
+<rect class="fov-cell" x="634.12" y="207" width="5.45" height="46" style="fill:#a9c8e9;--t:380;--r:2"/>
+<rect class="fov-cell" x="640.77" y="207" width="5.45" height="46" style="fill:#a8c7e8;--t:230;--r:2"/>
+<rect class="fov-cell" x="647.42" y="207" width="5.45" height="46" style="fill:#a5c6e8;--t:80;--r:2"/>
+<rect class="fov-cell fov-c0" x="654.07" y="207" width="5.45" height="46" style="fill:#a2c4e7;--t:0;--r:2"/>
+</g>
+<g class="fov-row" data-t="hero-s">
+<text class="fov-t21 fov-ink fov-rl fov-e1 fov-rl-sel" x="422.8" y="291.5" text-anchor="end" style="--d:0ms">HERO-S</text>
+<rect class="fov-sq fov-e1" x="427.83" y="275.9" width="16.2" height="16.2" style="fill:#b77942;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="453.6" y="260" width="206.92" height="48" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="454.6" y="261" width="5.45" height="46" style="fill:#c3d9f0;--t:1670;--r:3"/>
+<rect class="fov-cell" x="461.25" y="261" width="5.45" height="46" style="fill:#c1d8f0;--t:1640;--r:3"/>
+<rect class="fov-cell" x="467.9" y="261" width="5.45" height="46" style="fill:#c0d7f0;--t:1610;--r:3"/>
+<rect class="fov-cell" x="474.55" y="261" width="5.45" height="46" style="fill:#bed6ef;--t:1580;--r:3"/>
+<rect class="fov-cell" x="481.2" y="261" width="5.45" height="46" style="fill:#bcd5ef;--t:1550;--r:3"/>
+<rect class="fov-cell" x="487.84" y="261" width="5.45" height="46" style="fill:#bbd4ee;--t:1520;--r:3"/>
+<rect class="fov-cell" x="494.49" y="261" width="5.45" height="46" style="fill:#b9d3ee;--t:1490;--r:3"/>
+<rect class="fov-cell" x="501.14" y="261" width="5.45" height="46" style="fill:#b5d0ed;--t:1460;--r:3"/>
+<rect class="fov-cell" x="507.79" y="261" width="5.45" height="46" style="fill:#b1ceec;--t:1430;--r:3"/>
+<rect class="fov-cell" x="514.44" y="261" width="5.45" height="46" style="fill:#aecbea;--t:1400;--r:3"/>
+<rect class="fov-cell" x="521.09" y="261" width="5.45" height="46" style="fill:#aac9e9;--t:1370;--r:3"/>
+<rect class="fov-cell" x="527.74" y="261" width="5.45" height="46" style="fill:#a6c6e8;--t:1340;--r:3"/>
+<rect class="fov-cell" x="534.39" y="261" width="5.45" height="46" style="fill:#a2c4e7;--t:1310;--r:3"/>
+<rect class="fov-cell" x="541.04" y="261" width="5.45" height="46" style="fill:#9ec1e5;--t:1280;--r:3"/>
+<rect class="fov-cell" x="547.69" y="261" width="5.45" height="46" style="fill:#9bbfe4;--t:1250;--r:3"/>
+<rect class="fov-cell" x="554.33" y="261" width="5.45" height="46" style="fill:#96bce3;--t:1220;--r:3"/>
+<rect class="fov-cell" x="560.98" y="261" width="5.45" height="46" style="fill:#92b9e1;--t:1190;--r:3"/>
+<rect class="fov-cell" x="567.63" y="261" width="5.45" height="46" style="fill:#8bb4df;--t:1160;--r:3"/>
+<rect class="fov-cell" x="574.28" y="261" width="5.45" height="46" style="fill:#82aedc;--t:1130;--r:3"/>
+<rect class="fov-cell" x="580.93" y="261" width="5.45" height="46" style="fill:#75a5d8;--t:1100;--r:3"/>
+<rect class="fov-cell" x="587.58" y="261" width="5.45" height="46" style="fill:#6298d2;--t:1070;--r:3"/>
+<rect class="fov-cell" x="594.23" y="261" width="5.45" height="46" style="fill:#4a87c7;--t:1040;--r:3"/>
+<rect class="fov-cell" x="600.88" y="261" width="5.45" height="46" style="fill:#336daf;--t:1010;--r:3"/>
+<rect class="fov-cell" x="607.53" y="261" width="5.45" height="46" style="fill:#20589c;--t:980;--r:3"/>
+<rect class="fov-cell" x="614.18" y="261" width="5.45" height="46" style="fill:#174e92;--t:830;--r:3"/>
+<rect class="fov-cell" x="620.82" y="261" width="5.45" height="46" style="fill:#195194;--t:680;--r:3"/>
+<rect class="fov-cell" x="627.47" y="261" width="5.45" height="46" style="fill:#255ea1;--t:530;--r:3"/>
+<rect class="fov-cell" x="634.12" y="261" width="5.45" height="46" style="fill:#356fb1;--t:380;--r:3"/>
+<rect class="fov-cell" x="640.77" y="261" width="5.45" height="46" style="fill:#4480c1;--t:230;--r:3"/>
+<rect class="fov-cell" x="647.42" y="261" width="5.45" height="46" style="fill:#4f8ccc;--t:80;--r:3"/>
+<rect class="fov-cell fov-c0" x="654.07" y="261" width="5.45" height="46" style="fill:#5590ce;--t:0;--r:3"/>
+</g>
+<path class="fov-nowln fov-e1" style="--d:1300ms" d="M656.79 95.5V311"/>
+<text class="fov-t20 fov-red fov-e1" x="662.82" y="328" text-anchor="end" style="--d:1300ms">now</text>
+<text class="fov-t20 fov-ink fov-e1" x="454" y="328" style="--d:1300ms">3&#8239;s back</text>
+<g class="fov-mag" aria-hidden="true" style="--ox:659.52px">
+<rect class="fov-mag-c" x="632.27" y="99" width="27.25" height="46" rx="1.5" style="fill:#bad3ee;--r:0"/>
+<rect class="fov-mag-c" x="632.27" y="153" width="27.25" height="46" rx="1.5" style="fill:#afcceb;--r:1"/>
+<rect class="fov-mag-c" x="632.27" y="207" width="27.25" height="46" rx="1.5" style="fill:#a2c4e7;--r:2"/>
+<rect class="fov-mag-c" x="632.27" y="261" width="27.25" height="46" rx="1.5" style="fill:#5590ce;--r:3"/>
+<g class="fov-mag-ring"><rect class="fov-ring-h" x="629.77" y="259" width="32.25" height="50"/><rect class="fov-ring-r" x="629.77" y="259" width="32.25" height="50"/></g>
+</g>
+<g class="fov-ring" style="--tr:39.89;--pc:6.65">
+<rect class="fov-ring-h" x="611.68" y="259" width="10.45" height="50"/>
+<rect class="fov-ring-r" x="611.68" y="259" width="10.45" height="50"/>
+</g>
+<path class="fov-rw fov-draw" pathLength="1" d="M656.79 341C647.83 353.79 625.87 353.79 618.4 343"/>
+<g class="fov-rw-ah"><path class="fov-ah fov-ah-blue" d="M616.9 341L624.7 345.92L620.41 346.01L618.85 350.01Z"/></g>
+<text class="fov-t20 fov-blue fov-rw-t" x="609" y="354" text-anchor="end">rewind</text>
+<rect class="fov-hit" data-x0="454.6" data-pitch="6.65" data-rows="122,176,230,284" data-rh="46" x="452.6" y="93" width="208.92" height="220"/>
+<g class="fov-rd" aria-hidden="true"><rect class="fov-rd-c" x="0" y="0" width="8.45" height="49"/></g>
+<text class="fov-t21 fov-ink fov-e1" x="660" y="86" text-anchor="end" style="--d:1200ms">value of each choice</text>
+<g class="fov-hex">
+<g class="fov-hexgrid fov-e1" style="--d:700ms">
+<polygon class="fov-hx-o" points="420,431 376,354.79 288,354.79 244,431 288,507.21 376,507.21"/>
+<polygon class="fov-hx-r" points="361.33,431 346.67,405.6 317.33,405.6 302.67,431 317.33,456.4 346.67,456.4"/>
+<polygon class="fov-hx-r" points="390.67,431 361.33,380.19 302.67,380.19 273.33,431 302.67,481.81 361.33,481.81"/>
+<path class="fov-hx-s" d="M332 431L420 431M332 431L376 354.79M332 431L288 354.79M332 431L244 431M332 431L288 507.21M332 431L376 507.21"/>
+</g>
+<g class="fov-hp fov-e1" style="--c:#b77942;--d:950ms;--ox:332px;--oy:431px"><polygon class="fov-hpf" points="349.6,431 354,392.9 305.6,385.3 261.6,431 290.2,503.4 372.5,501.1"/><polygon class="fov-hps" points="349.6,431 354,392.9 305.6,385.3 261.6,431 290.2,503.4 372.5,501.1"/></g>
+<g class="fov-hp fov-e1" style="--c:#2591c4;--d:1080ms;--ox:332px;--oy:431px"><polygon class="fov-hpf" points="415.6,431 338.6,419.6 312.2,396.7 261.6,431 303.4,480.5 334.6,435.6"/><polygon class="fov-hps" points="415.6,431 338.6,419.6 312.2,396.7 261.6,431 303.4,480.5 334.6,435.6"/></g>
+<g class="fov-hp fov-e1" style="--c:#804699;--d:1210ms;--ox:332px;--oy:431px"><polygon class="fov-hpf" points="337.3,431 349.6,400.5 290.2,358.6 252.8,431 321,450.1 334.6,435.6"/><polygon class="fov-hps" points="337.3,431 349.6,400.5 290.2,358.6 252.8,431 321,450.1 334.6,435.6"/></g>
+<g class="fov-hp fov-e1" style="--c:#0c6944;--d:1340ms;--ox:332px;--oy:431px"><polygon class="fov-hpf" points="337.3,431 373.8,358.6 321,411.9 323.2,431 323.2,446.2 334.6,435.6"/><polygon class="fov-hps" points="337.3,431 373.8,358.6 321,411.9 323.2,431 323.2,446.2 334.6,435.6"/></g>
+<text class="fov-t20 fov-ink fov-e1" x="427" y="438" style="--d:1100ms">Stairs</text>
+<text class="fov-t20 fov-ink fov-e1" x="383" y="361.79" style="--d:1100ms">Wrist</text>
+<text class="fov-t20 fov-ink fov-e1" x="281" y="351.79" text-anchor="end" style="--d:1650ms"><tspan x="281">Diverse</tspan><tspan x="281" dy="20">motion</tspan></text>
+<text class="fov-t20 fov-ink fov-e1" x="237" y="438" text-anchor="end" style="--d:1100ms">Legs</text>
+<text class="fov-t20 fov-ink fov-e1" x="281" y="514.21" text-anchor="end" style="--d:1100ms">World frame</text>
+<text class="fov-t20 fov-ink fov-e1" x="383" y="514.21" style="--d:1100ms">Box</text>
+</g>
+<g class="fov-leg">
+<text class="fov-t20 fov-ink fov-e1" x="498" y="396" style="--d:1700ms">tracker strengths</text>
+<g class="fov-e1" style="--d:1760ms"><rect class="fov-lgb" x="500" y="406.5" width="15" height="13" style="--c:#804699"/><text class="fov-t20 fov-ink" x="522" y="419">SONIC</text></g>
+<g class="fov-e1" style="--d:1820ms"><rect class="fov-lgb" x="500" y="429.5" width="15" height="13" style="--c:#0c6944"/><text class="fov-t20 fov-ink" x="522" y="442">GAC</text></g>
+<g class="fov-e1" style="--d:1880ms"><rect class="fov-lgb" x="500" y="452.5" width="15" height="13" style="--c:#2591c4"/><text class="fov-t20 fov-ink" x="522" y="465">SceneBot</text></g>
+<g class="fov-e1" style="--d:1940ms"><rect class="fov-lgb" x="500" y="475.5" width="15" height="13" style="--c:#b77942"/><text class="fov-t20 fov-ink" x="522" y="488">HERO-S</text></g>
+</g>
+</svg>
+<svg class="fov-s fov-bt" viewBox="0 0 498 862" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(b)</tspan> Scheduler: one decision every 0.2&#8239;s</text>
+<circle class="fov-tickdot" cx="458.91" cy="30" r="5" style="--ox:458.91px;--oy:30px"/>
+<defs><linearGradient id="fov-sgt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#d4e3f6" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<g class="fov-inp fov-ch-ref fov-e1">
+<rect class="fov-chb" x="18" y="58" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpt0"><rect class="" x="18" y="58" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpt0)"><rect class="fov-sw" x="-62" y="58" width="80" height="56" fill="url(#fov-sgt)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="87" y="93" text-anchor="middle">reference</text>
+</g>
+<g class="fov-inp fov-ch-rs fov-e1">
+<rect class="fov-chb" x="18" y="130" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpt1"><rect class="" x="18" y="130" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpt1)"><rect class="fov-sw" x="-62" y="130" width="80" height="56" fill="url(#fov-sgt)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="87" y="165" text-anchor="middle">robot state</text>
+</g>
+<g class="fov-inp fov-ch-ow fov-e1">
+<rect class="fov-chb" x="18" y="202" width="138" height="56" rx="7"/>
+<clipPath id="fov-cpt2"><rect class="" x="18" y="202" width="138" height="56" rx="7"/></clipPath>
+<g clip-path="url(#fov-cpt2)"><rect class="fov-sw" x="-62" y="202" width="80" height="56" fill="url(#fov-sgt)" style="--w:218px"/></g>
+<text class="fov-t20 fov-ink" x="87" y="227.5" text-anchor="middle"><tspan x="87">objective</tspan><tspan x="87" dy="19">weights</tspan></text>
+</g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M158 86H168"/><path class="fov-ah" d="M174 86L166.5 89.15L168.6 86L166.5 82.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M156 86H168"/><path class="fov-ah fov-ah-blue" d="M174 86L166.5 89.15L168.6 86L166.5 82.85Z"/></g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M158 158H168"/><path class="fov-ah" d="M174 158L166.5 161.15L168.6 158L166.5 154.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M156 158H168"/><path class="fov-ah fov-ah-blue" d="M174 158L166.5 161.15L168.6 158L166.5 154.85Z"/></g>
+<g class="fov-e1 fov-inar"><path class="fov-ln" d="M158 230H168"/><path class="fov-ah" d="M174 230L166.5 233.15L168.6 230L166.5 226.85Z"/></g>
+<g class="fov-inar-p"><path class="fov-ln fov-ln-blue" d="M156 230H168"/><path class="fov-ah fov-ah-blue" d="M174 230L166.5 233.15L168.6 230L166.5 226.85Z"/></g>
+<g class="fov-q fov-e1">
+<polygon class="fov-qp" points="178,262 276,214 276,102 178,54"/>
+<polygon class="fov-qg" points="178,262 276,214 276,102 178,54"/>
+<text class="fov-qt" x="227" y="167" text-anchor="middle">Q</text>
+</g>
+<g class="fov-e1 fov-qout" style="--d:1000ms"><path class="fov-ln" d="M283 158H300Q306 158 306 164V390"/><path class="fov-ah" d="M306 396L302.85 388.5L306 390.6L309.15 388.5Z"/></g>
+<path class="fov-brk fov-e1" style="--d:1050ms" d="M20 404V398H486V404"/>
+<g class="fov-e1" style="--d:820ms"><rect class="fov-hp-frame" x="35.5" y="283.5" width="41" height="21"/><rect class="fov-hp-off" x="36.8" y="284" width="8.4" height="20"/><rect class="fov-hp-off" x="46.8" y="284" width="8.4" height="20"/><rect class="fov-hp-off" x="56.8" y="284" width="8.4" height="20"/><rect class="fov-hp-on" x="66.8" y="284" width="8.4" height="20"/></g>
+<g class="fov-e1" style="--d:880ms"><path class="fov-llm" d="M125 278h26a7 7 0 0 1 7 7v16a7 7 0 0 1 -7 7h-14l-7 8v-8h-5a7 7 0 0 1 -7 -7v-16a7 7 0 0 1 7 -7z"/><circle class="fov-llm-dot" cx="129" cy="293" r="2.6"/><circle class="fov-llm-dot" cx="138" cy="293" r="2.6"/><circle class="fov-llm-dot" cx="147" cy="293" r="2.6"/></g>
+<text class="fov-t20 fov-ink fov-e1" x="97" y="301" text-anchor="middle" style="--d:850ms">or</text>
+<text class="fov-t20 fov-ink fov-e1" x="56" y="334" text-anchor="middle" style="--d:820ms"><tspan x="56">human</tspan><tspan x="56" dy="20">preference</tspan></text>
+<text class="fov-t20 fov-ink fov-e1" x="138" y="334" text-anchor="middle" style="--d:880ms"><tspan x="138">LLM</tspan><tspan x="138" dy="20">agent</tspan></text>
+<g class="fov-e1" style="--d:950ms"><path class="fov-ln fov-ln-gold" d="M56 282V268"/><path class="fov-ah fov-ah-gold" d="M56 262L59.15 269.5L56 267.4L52.85 269.5Z"/></g>
+<g class="fov-e1" style="--d:950ms"><path class="fov-ln fov-ln-gold" d="M138 278V268"/><path class="fov-ah fov-ah-gold" d="M138 262L141.15 269.5L138 267.4L134.85 269.5Z"/></g>
+<g class="fov-row" data-t="sonic">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="104" y="438.5" text-anchor="end" style="--d:0ms">SONIC</text>
+<rect class="fov-sq fov-e1" x="112" y="422.9" width="16.2" height="16.2" style="fill:#804699;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="135" y="409" width="352" height="44" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="136" y="410" width="9.31" height="42" style="fill:#f4f8fc;--t:1670;--r:0"/>
+<rect class="fov-cell" x="147.36" y="410" width="9.31" height="42" style="fill:#f2f7fc;--t:1640;--r:0"/>
+<rect class="fov-cell" x="158.71" y="410" width="9.31" height="42" style="fill:#f1f6fb;--t:1610;--r:0"/>
+<rect class="fov-cell" x="170.07" y="410" width="9.31" height="42" style="fill:#eff5fb;--t:1580;--r:0"/>
+<rect class="fov-cell" x="181.43" y="410" width="9.31" height="42" style="fill:#edf4fa;--t:1550;--r:0"/>
+<rect class="fov-cell" x="192.78" y="410" width="9.31" height="42" style="fill:#ecf3fa;--t:1520;--r:0"/>
+<rect class="fov-cell" x="204.14" y="410" width="9.31" height="42" style="fill:#eaf2fa;--t:1490;--r:0"/>
+<rect class="fov-cell" x="215.49" y="410" width="9.31" height="42" style="fill:#e9f1f9;--t:1460;--r:0"/>
+<rect class="fov-cell" x="226.85" y="410" width="9.31" height="42" style="fill:#e7f0f9;--t:1430;--r:0"/>
+<rect class="fov-cell" x="238.21" y="410" width="9.31" height="42" style="fill:#e5eff8;--t:1400;--r:0"/>
+<rect class="fov-cell" x="249.56" y="410" width="9.31" height="42" style="fill:#e4eef8;--t:1370;--r:0"/>
+<rect class="fov-cell" x="260.92" y="410" width="9.31" height="42" style="fill:#e2edf8;--t:1340;--r:0"/>
+<rect class="fov-cell" x="272.28" y="410" width="9.31" height="42" style="fill:#e0ecf7;--t:1310;--r:0"/>
+<rect class="fov-cell" x="283.63" y="410" width="9.31" height="42" style="fill:#dfebf7;--t:1280;--r:0"/>
+<rect class="fov-cell" x="294.99" y="410" width="9.31" height="42" style="fill:#ddeaf7;--t:1250;--r:0"/>
+<rect class="fov-cell" x="306.34" y="410" width="9.31" height="42" style="fill:#dbe9f6;--t:1220;--r:0"/>
+<rect class="fov-cell" x="317.7" y="410" width="9.31" height="42" style="fill:#dae8f6;--t:1190;--r:0"/>
+<rect class="fov-cell" x="329.06" y="410" width="9.31" height="42" style="fill:#d8e7f5;--t:1160;--r:0"/>
+<rect class="fov-cell" x="340.41" y="410" width="9.31" height="42" style="fill:#d6e5f5;--t:1130;--r:0"/>
+<rect class="fov-cell" x="351.77" y="410" width="9.31" height="42" style="fill:#d5e4f5;--t:1100;--r:0"/>
+<rect class="fov-cell" x="363.13" y="410" width="9.31" height="42" style="fill:#d3e3f4;--t:1070;--r:0"/>
+<rect class="fov-cell" x="374.48" y="410" width="9.31" height="42" style="fill:#d0e1f3;--t:1040;--r:0"/>
+<rect class="fov-cell" x="385.84" y="410" width="9.31" height="42" style="fill:#cddff3;--t:1010;--r:0"/>
+<rect class="fov-cell" x="397.19" y="410" width="9.31" height="42" style="fill:#c9ddf2;--t:980;--r:0"/>
+<rect class="fov-cell" x="408.55" y="410" width="9.31" height="42" style="fill:#c4daf1;--t:830;--r:0"/>
+<rect class="fov-cell" x="419.91" y="410" width="9.31" height="42" style="fill:#bed6ef;--t:680;--r:0"/>
+<rect class="fov-cell" x="431.26" y="410" width="9.31" height="42" style="fill:#bad4ee;--t:530;--r:0"/>
+<rect class="fov-cell" x="442.62" y="410" width="9.31" height="42" style="fill:#b5d0ed;--t:380;--r:0"/>
+<rect class="fov-cell" x="453.98" y="410" width="9.31" height="42" style="fill:#b4d0ec;--t:230;--r:0"/>
+<rect class="fov-cell" x="465.33" y="410" width="9.31" height="42" style="fill:#b6d1ed;--t:80;--r:0"/>
+<rect class="fov-cell fov-c0" x="476.69" y="410" width="9.31" height="42" style="fill:#bad3ee;--t:0;--r:0"/>
+</g>
+<g class="fov-row" data-t="gac">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="104" y="486.5" text-anchor="end" style="--d:0ms">GAC</text>
+<rect class="fov-sq fov-e1" x="112" y="470.9" width="16.2" height="16.2" style="fill:#0c6944;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="135" y="457" width="352" height="44" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="136" y="458" width="9.31" height="42" style="fill:#eaf2fa;--t:1670;--r:1"/>
+<rect class="fov-cell" x="147.36" y="458" width="9.31" height="42" style="fill:#e9f1f9;--t:1640;--r:1"/>
+<rect class="fov-cell" x="158.71" y="458" width="9.31" height="42" style="fill:#e7f0f9;--t:1610;--r:1"/>
+<rect class="fov-cell" x="170.07" y="458" width="9.31" height="42" style="fill:#e5eff8;--t:1580;--r:1"/>
+<rect class="fov-cell" x="181.43" y="458" width="9.31" height="42" style="fill:#e4eef8;--t:1550;--r:1"/>
+<rect class="fov-cell" x="192.78" y="458" width="9.31" height="42" style="fill:#e2edf8;--t:1520;--r:1"/>
+<rect class="fov-cell" x="204.14" y="458" width="9.31" height="42" style="fill:#e0ecf7;--t:1490;--r:1"/>
+<rect class="fov-cell" x="215.49" y="458" width="9.31" height="42" style="fill:#dfebf7;--t:1460;--r:1"/>
+<rect class="fov-cell" x="226.85" y="458" width="9.31" height="42" style="fill:#ddeaf7;--t:1430;--r:1"/>
+<rect class="fov-cell" x="238.21" y="458" width="9.31" height="42" style="fill:#dbe9f6;--t:1400;--r:1"/>
+<rect class="fov-cell" x="249.56" y="458" width="9.31" height="42" style="fill:#dae8f6;--t:1370;--r:1"/>
+<rect class="fov-cell" x="260.92" y="458" width="9.31" height="42" style="fill:#d8e7f5;--t:1340;--r:1"/>
+<rect class="fov-cell" x="272.28" y="458" width="9.31" height="42" style="fill:#d6e5f5;--t:1310;--r:1"/>
+<rect class="fov-cell" x="283.63" y="458" width="9.31" height="42" style="fill:#d5e4f5;--t:1280;--r:1"/>
+<rect class="fov-cell" x="294.99" y="458" width="9.31" height="42" style="fill:#d3e3f4;--t:1250;--r:1"/>
+<rect class="fov-cell" x="306.34" y="458" width="9.31" height="42" style="fill:#d2e2f4;--t:1220;--r:1"/>
+<rect class="fov-cell" x="317.7" y="458" width="9.31" height="42" style="fill:#d0e1f3;--t:1190;--r:1"/>
+<rect class="fov-cell" x="329.06" y="458" width="9.31" height="42" style="fill:#cee0f3;--t:1160;--r:1"/>
+<rect class="fov-cell" x="340.41" y="458" width="9.31" height="42" style="fill:#ccdff3;--t:1130;--r:1"/>
+<rect class="fov-cell" x="351.77" y="458" width="9.31" height="42" style="fill:#c9ddf2;--t:1100;--r:1"/>
+<rect class="fov-cell" x="363.13" y="458" width="9.31" height="42" style="fill:#c6dbf1;--t:1070;--r:1"/>
+<rect class="fov-cell" x="374.48" y="458" width="9.31" height="42" style="fill:#c2d8f0;--t:1040;--r:1"/>
+<rect class="fov-cell" x="385.84" y="458" width="9.31" height="42" style="fill:#bcd5ef;--t:1010;--r:1"/>
+<rect class="fov-cell" x="397.19" y="458" width="9.31" height="42" style="fill:#b2cfec;--t:980;--r:1"/>
+<rect class="fov-cell" x="408.55" y="458" width="9.31" height="42" style="fill:#a6c7e8;--t:830;--r:1"/>
+<rect class="fov-cell" x="419.91" y="458" width="9.31" height="42" style="fill:#9fc1e6;--t:680;--r:1"/>
+<rect class="fov-cell" x="431.26" y="458" width="9.31" height="42" style="fill:#9dc0e5;--t:530;--r:1"/>
+<rect class="fov-cell" x="442.62" y="458" width="9.31" height="42" style="fill:#a0c2e6;--t:380;--r:1"/>
+<rect class="fov-cell" x="453.98" y="458" width="9.31" height="42" style="fill:#a5c6e8;--t:230;--r:1"/>
+<rect class="fov-cell" x="465.33" y="458" width="9.31" height="42" style="fill:#abcaea;--t:80;--r:1"/>
+<rect class="fov-cell fov-c0" x="476.69" y="458" width="9.31" height="42" style="fill:#afcceb;--t:0;--r:1"/>
+</g>
+<g class="fov-row" data-t="scenebot">
+<text class="fov-t21 fov-ink fov-rl fov-e1" x="104" y="534.5" text-anchor="end" style="--d:0ms">SceneBot</text>
+<rect class="fov-sq fov-e1" x="112" y="518.9" width="16.2" height="16.2" style="fill:#2591c4;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="135" y="505" width="352" height="44" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="136" y="506" width="9.31" height="42" style="fill:#e0ecf7;--t:1670;--r:2"/>
+<rect class="fov-cell" x="147.36" y="506" width="9.31" height="42" style="fill:#dfebf7;--t:1640;--r:2"/>
+<rect class="fov-cell" x="158.71" y="506" width="9.31" height="42" style="fill:#ddeaf7;--t:1610;--r:2"/>
+<rect class="fov-cell" x="170.07" y="506" width="9.31" height="42" style="fill:#dbe9f6;--t:1580;--r:2"/>
+<rect class="fov-cell" x="181.43" y="506" width="9.31" height="42" style="fill:#dae8f6;--t:1550;--r:2"/>
+<rect class="fov-cell" x="192.78" y="506" width="9.31" height="42" style="fill:#d8e7f5;--t:1520;--r:2"/>
+<rect class="fov-cell" x="204.14" y="506" width="9.31" height="42" style="fill:#d6e5f5;--t:1490;--r:2"/>
+<rect class="fov-cell" x="215.49" y="506" width="9.31" height="42" style="fill:#d5e4f5;--t:1460;--r:2"/>
+<rect class="fov-cell" x="226.85" y="506" width="9.31" height="42" style="fill:#d3e3f4;--t:1430;--r:2"/>
+<rect class="fov-cell" x="238.21" y="506" width="9.31" height="42" style="fill:#d2e2f4;--t:1400;--r:2"/>
+<rect class="fov-cell" x="249.56" y="506" width="9.31" height="42" style="fill:#d0e1f3;--t:1370;--r:2"/>
+<rect class="fov-cell" x="260.92" y="506" width="9.31" height="42" style="fill:#cee0f3;--t:1340;--r:2"/>
+<rect class="fov-cell" x="272.28" y="506" width="9.31" height="42" style="fill:#cddff3;--t:1310;--r:2"/>
+<rect class="fov-cell" x="283.63" y="506" width="9.31" height="42" style="fill:#cbdef2;--t:1280;--r:2"/>
+<rect class="fov-cell" x="294.99" y="506" width="9.31" height="42" style="fill:#c8ddf2;--t:1250;--r:2"/>
+<rect class="fov-cell" x="306.34" y="506" width="9.31" height="42" style="fill:#c6dbf1;--t:1220;--r:2"/>
+<rect class="fov-cell" x="317.7" y="506" width="9.31" height="42" style="fill:#c2d8f0;--t:1190;--r:2"/>
+<rect class="fov-cell" x="329.06" y="506" width="9.31" height="42" style="fill:#bcd5ef;--t:1160;--r:2"/>
+<rect class="fov-cell" x="340.41" y="506" width="9.31" height="42" style="fill:#b2cfec;--t:1130;--r:2"/>
+<rect class="fov-cell" x="351.77" y="506" width="9.31" height="42" style="fill:#a3c4e7;--t:1100;--r:2"/>
+<rect class="fov-cell" x="363.13" y="506" width="9.31" height="42" style="fill:#97bce3;--t:1070;--r:2"/>
+<rect class="fov-cell" x="374.48" y="506" width="9.31" height="42" style="fill:#8fb7e1;--t:1040;--r:2"/>
+<rect class="fov-cell" x="385.84" y="506" width="9.31" height="42" style="fill:#8fb7e1;--t:1010;--r:2"/>
+<rect class="fov-cell" x="397.19" y="506" width="9.31" height="42" style="fill:#94bae2;--t:980;--r:2"/>
+<rect class="fov-cell" x="408.55" y="506" width="9.31" height="42" style="fill:#9cbfe5;--t:830;--r:2"/>
+<rect class="fov-cell" x="419.91" y="506" width="9.31" height="42" style="fill:#a3c4e7;--t:680;--r:2"/>
+<rect class="fov-cell" x="431.26" y="506" width="9.31" height="42" style="fill:#a7c7e8;--t:530;--r:2"/>
+<rect class="fov-cell" x="442.62" y="506" width="9.31" height="42" style="fill:#a9c8e9;--t:380;--r:2"/>
+<rect class="fov-cell" x="453.98" y="506" width="9.31" height="42" style="fill:#a8c7e8;--t:230;--r:2"/>
+<rect class="fov-cell" x="465.33" y="506" width="9.31" height="42" style="fill:#a5c6e8;--t:80;--r:2"/>
+<rect class="fov-cell fov-c0" x="476.69" y="506" width="9.31" height="42" style="fill:#a2c4e7;--t:0;--r:2"/>
+</g>
+<g class="fov-row" data-t="hero-s">
+<text class="fov-t21 fov-ink fov-rl fov-e1 fov-rl-sel" x="104" y="582.5" text-anchor="end" style="--d:0ms">HERO-S</text>
+<rect class="fov-sq fov-e1" x="112" y="566.9" width="16.2" height="16.2" style="fill:#b77942;--d:0ms"/>
+<rect class="fov-gslot fov-e1" x="135" y="553" width="352" height="44" rx="1.5" style="--d:60ms"/>
+<rect class="fov-cell" x="136" y="554" width="9.31" height="42" style="fill:#c3d9f0;--t:1670;--r:3"/>
+<rect class="fov-cell" x="147.36" y="554" width="9.31" height="42" style="fill:#c1d8f0;--t:1640;--r:3"/>
+<rect class="fov-cell" x="158.71" y="554" width="9.31" height="42" style="fill:#c0d7f0;--t:1610;--r:3"/>
+<rect class="fov-cell" x="170.07" y="554" width="9.31" height="42" style="fill:#bed6ef;--t:1580;--r:3"/>
+<rect class="fov-cell" x="181.43" y="554" width="9.31" height="42" style="fill:#bcd5ef;--t:1550;--r:3"/>
+<rect class="fov-cell" x="192.78" y="554" width="9.31" height="42" style="fill:#bbd4ee;--t:1520;--r:3"/>
+<rect class="fov-cell" x="204.14" y="554" width="9.31" height="42" style="fill:#b9d3ee;--t:1490;--r:3"/>
+<rect class="fov-cell" x="215.49" y="554" width="9.31" height="42" style="fill:#b5d0ed;--t:1460;--r:3"/>
+<rect class="fov-cell" x="226.85" y="554" width="9.31" height="42" style="fill:#b1ceec;--t:1430;--r:3"/>
+<rect class="fov-cell" x="238.21" y="554" width="9.31" height="42" style="fill:#aecbea;--t:1400;--r:3"/>
+<rect class="fov-cell" x="249.56" y="554" width="9.31" height="42" style="fill:#aac9e9;--t:1370;--r:3"/>
+<rect class="fov-cell" x="260.92" y="554" width="9.31" height="42" style="fill:#a6c6e8;--t:1340;--r:3"/>
+<rect class="fov-cell" x="272.28" y="554" width="9.31" height="42" style="fill:#a2c4e7;--t:1310;--r:3"/>
+<rect class="fov-cell" x="283.63" y="554" width="9.31" height="42" style="fill:#9ec1e5;--t:1280;--r:3"/>
+<rect class="fov-cell" x="294.99" y="554" width="9.31" height="42" style="fill:#9bbfe4;--t:1250;--r:3"/>
+<rect class="fov-cell" x="306.34" y="554" width="9.31" height="42" style="fill:#96bce3;--t:1220;--r:3"/>
+<rect class="fov-cell" x="317.7" y="554" width="9.31" height="42" style="fill:#92b9e1;--t:1190;--r:3"/>
+<rect class="fov-cell" x="329.06" y="554" width="9.31" height="42" style="fill:#8bb4df;--t:1160;--r:3"/>
+<rect class="fov-cell" x="340.41" y="554" width="9.31" height="42" style="fill:#82aedc;--t:1130;--r:3"/>
+<rect class="fov-cell" x="351.77" y="554" width="9.31" height="42" style="fill:#75a5d8;--t:1100;--r:3"/>
+<rect class="fov-cell" x="363.13" y="554" width="9.31" height="42" style="fill:#6298d2;--t:1070;--r:3"/>
+<rect class="fov-cell" x="374.48" y="554" width="9.31" height="42" style="fill:#4a87c7;--t:1040;--r:3"/>
+<rect class="fov-cell" x="385.84" y="554" width="9.31" height="42" style="fill:#336daf;--t:1010;--r:3"/>
+<rect class="fov-cell" x="397.19" y="554" width="9.31" height="42" style="fill:#20589c;--t:980;--r:3"/>
+<rect class="fov-cell" x="408.55" y="554" width="9.31" height="42" style="fill:#174e92;--t:830;--r:3"/>
+<rect class="fov-cell" x="419.91" y="554" width="9.31" height="42" style="fill:#195194;--t:680;--r:3"/>
+<rect class="fov-cell" x="431.26" y="554" width="9.31" height="42" style="fill:#255ea1;--t:530;--r:3"/>
+<rect class="fov-cell" x="442.62" y="554" width="9.31" height="42" style="fill:#356fb1;--t:380;--r:3"/>
+<rect class="fov-cell" x="453.98" y="554" width="9.31" height="42" style="fill:#4480c1;--t:230;--r:3"/>
+<rect class="fov-cell" x="465.33" y="554" width="9.31" height="42" style="fill:#4f8ccc;--t:80;--r:3"/>
+<rect class="fov-cell fov-c0" x="476.69" y="554" width="9.31" height="42" style="fill:#5590ce;--t:0;--r:3"/>
+</g>
+<path class="fov-nowln fov-e1" style="--d:1300ms" d="M481.34 408V602"/>
+<text class="fov-t20 fov-red fov-e1" x="489.3" y="622" text-anchor="end" style="--d:1300ms">now</text>
+<text class="fov-t20 fov-ink fov-e1" x="135.4" y="622" style="--d:1300ms">3&#8239;s back</text>
+<g class="fov-mag" aria-hidden="true" style="--ox:486px">
+<rect class="fov-mag-c" x="439.44" y="410" width="46.56" height="42" rx="1.5" style="fill:#bad3ee;--r:0"/>
+<rect class="fov-mag-c" x="439.44" y="458" width="46.56" height="42" rx="1.5" style="fill:#afcceb;--r:1"/>
+<rect class="fov-mag-c" x="439.44" y="506" width="46.56" height="42" rx="1.5" style="fill:#a2c4e7;--r:2"/>
+<rect class="fov-mag-c" x="439.44" y="554" width="46.56" height="42" rx="1.5" style="fill:#5590ce;--r:3"/>
+<g class="fov-mag-ring"><rect class="fov-ring-h" x="436.94" y="552" width="51.56" height="46"/><rect class="fov-ring-r" x="436.94" y="552" width="51.56" height="46"/></g>
+</g>
+<g class="fov-ring" style="--tr:68.14;--pc:11.36">
+<rect class="fov-ring-h" x="406.05" y="552" width="14.31" height="46"/>
+<rect class="fov-ring-r" x="406.05" y="552" width="14.31" height="46"/>
+</g>
+<path class="fov-rw fov-draw" pathLength="1" d="M481.34 636C466.03 657.85 428.52 657.85 414.71 638"/>
+<g class="fov-rw-ah"><path class="fov-ah fov-ah-blue" d="M413.21 636L421.01 640.92L416.72 641.01L415.16 645.01Z"/></g>
+<text class="fov-t20 fov-blue fov-rw-t" x="405.21" y="651" text-anchor="end">rewind</text>
+<rect class="fov-hit" data-x0="136" data-pitch="11.36" data-rows="431,479,527,575" data-rh="42" x="134" y="404" width="354" height="198"/>
+<g class="fov-rd" aria-hidden="true"><rect class="fov-rd-c" x="0" y="0" width="12.31" height="45"/></g>
+<text class="fov-t21 fov-ink fov-e1" x="20" y="388" style="--d:1200ms">value of each choice</text>
+<g class="fov-hex">
+<g class="fov-hexgrid fov-e1" style="--d:700ms">
+<polygon class="fov-hx-o" points="252,764 212,694.72 132,694.72 92,764 132,833.28 212,833.28"/>
+<polygon class="fov-hx-r" points="198.67,764 185.33,740.91 158.67,740.91 145.33,764 158.67,787.09 185.33,787.09"/>
+<polygon class="fov-hx-r" points="225.33,764 198.67,717.81 145.33,717.81 118.67,764 145.33,810.19 198.67,810.19"/>
+<path class="fov-hx-s" d="M172 764L252 764M172 764L212 694.72M172 764L132 694.72M172 764L92 764M172 764L132 833.28M172 764L212 833.28"/>
+</g>
+<g class="fov-hp fov-e1" style="--c:#b77942;--d:950ms;--ox:172px;--oy:764px"><polygon class="fov-hpf" points="188,764 192,729.36 148,722.45 108,764 134,829.82 208.82,827.73"/><polygon class="fov-hps" points="188,764 192,729.36 148,722.45 108,764 134,829.82 208.82,827.73"/></g>
+<g class="fov-hp fov-e1" style="--c:#2591c4;--d:1080ms;--ox:172px;--oy:764px"><polygon class="fov-hpf" points="248,764 178,753.64 154,732.82 108,764 146,809 174.36,768.18"/><polygon class="fov-hps" points="248,764 178,753.64 154,732.82 108,764 146,809 174.36,768.18"/></g>
+<g class="fov-hp fov-e1" style="--c:#804699;--d:1210ms;--ox:172px;--oy:764px"><polygon class="fov-hpf" points="176.82,764 188,736.27 134,698.18 100,764 162,781.36 174.36,768.18"/><polygon class="fov-hps" points="176.82,764 188,736.27 134,698.18 100,764 162,781.36 174.36,768.18"/></g>
+<g class="fov-hp fov-e1" style="--c:#0c6944;--d:1340ms;--ox:172px;--oy:764px"><polygon class="fov-hpf" points="176.82,764 210,698.18 162,746.64 164,764 164,777.82 174.36,768.18"/><polygon class="fov-hps" points="176.82,764 210,698.18 162,746.64 164,764 164,777.82 174.36,768.18"/></g>
+<text class="fov-t20 fov-ink fov-e1" x="259" y="771" style="--d:1100ms">Stairs</text>
+<text class="fov-t20 fov-ink fov-e1" x="219" y="701.72" style="--d:1100ms">Wrist</text>
+<text class="fov-t20 fov-ink fov-e1" x="125" y="691.72" text-anchor="end" style="--d:1650ms"><tspan x="125">Diverse</tspan><tspan x="125" dy="20">motion</tspan></text>
+<text class="fov-t20 fov-ink fov-e1" x="85" y="771" text-anchor="end" style="--d:1100ms">Legs</text>
+<text class="fov-t20 fov-ink fov-e1" x="125" y="840.28" text-anchor="end" style="--d:1100ms">World frame</text>
+<text class="fov-t20 fov-ink fov-e1" x="219" y="840.28" style="--d:1100ms">Box</text>
+</g>
+<g class="fov-leg">
+<text class="fov-t20 fov-ink fov-e1" x="342" y="714" style="--d:1700ms">tracker strengths</text>
+<g class="fov-e1" style="--d:1760ms"><rect class="fov-lgb" x="344" y="727.5" width="15" height="13" style="--c:#804699"/><text class="fov-t20 fov-ink" x="366" y="740">SONIC</text></g>
+<g class="fov-e1" style="--d:1820ms"><rect class="fov-lgb" x="344" y="753.5" width="15" height="13" style="--c:#0c6944"/><text class="fov-t20 fov-ink" x="366" y="766">GAC</text></g>
+<g class="fov-e1" style="--d:1880ms"><rect class="fov-lgb" x="344" y="779.5" width="15" height="13" style="--c:#2591c4"/><text class="fov-t20 fov-ink" x="366" y="792">SceneBot</text></g>
+<g class="fov-e1" style="--d:1940ms"><rect class="fov-lgb" x="344" y="805.5" width="15" height="13" style="--c:#b77942"/><text class="fov-t20 fov-ink" x="366" y="818">HERO-S</text></g>
+</g>
+</svg>
+</div>
+<div class="fov-p fov-pc"><div class="fov-bg fov-e1"></div>
+<svg class="fov-s fov-cn" viewBox="0 0 314 538" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(c)</tspan> Frozen trackers</text>
+<text class="fov-t22 fov-mut fov-cap-c fov-e4" x="152" y="500" text-anchor="middle"><tspan x="152">the chosen tracker runs</tspan><tspan x="152" dy="22">from the chosen start</tspan></text>
+</svg>
+<svg class="fov-s fov-cr" viewBox="0 0 750 359" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(c)</tspan> Frozen trackers</text>
+<text class="fov-t22 fov-mut fov-cap-c fov-e4" x="375" y="343" text-anchor="middle">the chosen tracker runs from the chosen start</text>
+</svg>
+<img class="fov-im fov-tile fov-e1 fov-im-trk-gac" src="assets/fig/ov/trk-gac.webp" width="300" height="442" alt="" loading="lazy" decoding="async">
+<img class="fov-im fov-tile fov-e1 fov-im-trk-sonic" src="assets/fig/ov/trk-sonic.webp" width="300" height="442" alt="" loading="lazy" decoding="async">
+<img class="fov-im fov-tile fov-e1 fov-im-trk-heros" src="assets/fig/ov/trk-heros.webp" width="300" height="442" alt="" loading="lazy" decoding="async">
+<img class="fov-im fov-tile fov-e1 fov-im-trk-scenebot" src="assets/fig/ov/trk-scenebot.webp" width="300" height="442" alt="" loading="lazy" decoding="async">
+<svg class="fov-s fov-over fov-cn" viewBox="0 0 314 538" focusable="false">
+<g class="fov-tl fov-e1" data-t="gac" style="--c:#0c6944"><rect class="fov-tf" x="10" y="60" width="136" height="200" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="15" y="227" width="56.2" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="15" y="224" width="64.09" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="22" y="246.5">GAC</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="129" cy="77" r="11.5"/><path class="fov-snow-ln" d="M120.5 77L137.5 77M124 77L122.03 79.52M124 77L122.03 74.48M134 77L135.97 74.48M134 77L135.97 79.52M124.75 84.36L133.25 69.64M126.5 81.33L127.7 84.3M126.5 81.33L123.33 81.78M131.5 72.67L130.3 69.7M131.5 72.67L134.67 72.22M133.25 84.36L124.75 69.64M131.5 81.33L134.67 81.78M131.5 81.33L130.3 84.3M126.5 72.67L123.33 72.22M126.5 72.67L127.7 69.7"/></g>
+<g class="fov-tl fov-e1" data-t="sonic" style="--c:#804699"><rect class="fov-tf" x="158" y="60" width="136" height="200" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="163" y="227" width="77.2" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="163" y="224" width="89.18" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="170" y="246.5">SONIC</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="277" cy="77" r="11.5"/><path class="fov-snow-ln" d="M268.5 77L285.5 77M272 77L270.03 79.52M272 77L270.03 74.48M282 77L283.97 74.48M282 77L283.97 79.52M272.75 84.36L281.25 69.64M274.5 81.33L275.7 84.3M274.5 81.33L271.33 81.78M279.5 72.67L278.3 69.7M279.5 72.67L282.67 72.22M281.25 84.36L272.75 69.64M279.5 81.33L282.67 81.78M279.5 81.33L278.3 84.3M274.5 72.67L271.33 72.22M274.5 72.67L275.7 69.7"/></g>
+<g class="fov-tl fov-e1" data-t="hero-s" style="--c:#b77942"><rect class="fov-tf" x="10" y="272" width="136" height="200" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="15" y="439" width="92.1" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="15" y="436" width="111" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt fov-tlt-sel" x="22" y="458.5">HERO-S</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="129" cy="289" r="11.5"/><path class="fov-snow-ln" d="M120.5 289L137.5 289M124 289L122.03 291.52M124 289L122.03 286.48M134 289L135.97 286.48M134 289L135.97 291.52M124.75 296.36L133.25 281.64M126.5 293.33L127.7 296.3M126.5 293.33L123.33 293.78M131.5 284.67L130.3 281.7M131.5 284.67L134.67 284.22M133.25 296.36L124.75 281.64M131.5 293.33L134.67 293.78M131.5 293.33L130.3 296.3M126.5 284.67L123.33 284.22M126.5 284.67L127.7 281.7"/></g>
+<g class="fov-tl fov-e1" data-t="scenebot" style="--c:#2591c4"><rect class="fov-tf" x="158" y="272" width="136" height="200" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="163" y="439" width="105" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="163" y="436" width="120.82" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="170" y="458.5">SceneBot</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="277" cy="289" r="11.5"/><path class="fov-snow-ln" d="M268.5 289L285.5 289M272 289L270.03 291.52M272 289L270.03 286.48M282 289L283.97 286.48M282 289L283.97 291.52M272.75 296.36L281.25 281.64M274.5 293.33L275.7 296.3M274.5 293.33L271.33 293.78M279.5 284.67L278.3 281.7M279.5 284.67L282.67 284.22M281.25 296.36L272.75 281.64M279.5 293.33L282.67 293.78M279.5 293.33L278.3 296.3M274.5 284.67L271.33 284.22M274.5 284.67L275.7 281.7"/></g>
+<g class="fov-sel" style="--c:#b77942"><rect class="fov-tf-sel" x="10" y="272" width="136" height="200" rx="11"/></g>
+</svg>
+<svg class="fov-s fov-over fov-cr" viewBox="0 0 750 359" focusable="false">
+<g class="fov-tl fov-e1" data-t="gac" style="--c:#0c6944"><rect class="fov-tf" x="10" y="56" width="172" height="253" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="15" y="276" width="56.2" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="15" y="273" width="64.09" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="22" y="295.5">GAC</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="165" cy="73" r="11.5"/><path class="fov-snow-ln" d="M156.5 73L173.5 73M160 73L158.03 75.52M160 73L158.03 70.48M170 73L171.97 70.48M170 73L171.97 75.52M160.75 80.36L169.25 65.64M162.5 77.33L163.7 80.3M162.5 77.33L159.33 77.78M167.5 68.67L166.3 65.7M167.5 68.67L170.67 68.22M169.25 80.36L160.75 65.64M167.5 77.33L170.67 77.78M167.5 77.33L166.3 80.3M162.5 68.67L159.33 68.22M162.5 68.67L163.7 65.7"/></g>
+<g class="fov-tl fov-e1" data-t="sonic" style="--c:#804699"><rect class="fov-tf" x="196" y="56" width="172" height="253" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="201" y="276" width="77.2" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="201" y="273" width="89.18" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="208" y="295.5">SONIC</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="351" cy="73" r="11.5"/><path class="fov-snow-ln" d="M342.5 73L359.5 73M346 73L344.03 75.52M346 73L344.03 70.48M356 73L357.97 70.48M356 73L357.97 75.52M346.75 80.36L355.25 65.64M348.5 77.33L349.7 80.3M348.5 77.33L345.33 77.78M353.5 68.67L352.3 65.7M353.5 68.67L356.67 68.22M355.25 80.36L346.75 65.64M353.5 77.33L356.67 77.78M353.5 77.33L352.3 80.3M348.5 68.67L345.33 68.22M348.5 68.67L349.7 65.7"/></g>
+<g class="fov-tl fov-e1" data-t="hero-s" style="--c:#b77942"><rect class="fov-tf" x="382" y="56" width="172" height="253" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="387" y="276" width="92.1" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="387" y="273" width="111" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt fov-tlt-sel" x="394" y="295.5">HERO-S</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="537" cy="73" r="11.5"/><path class="fov-snow-ln" d="M528.5 73L545.5 73M532 73L530.03 75.52M532 73L530.03 70.48M542 73L543.97 70.48M542 73L543.97 75.52M532.75 80.36L541.25 65.64M534.5 77.33L535.7 80.3M534.5 77.33L531.33 77.78M539.5 68.67L538.3 65.7M539.5 68.67L542.67 68.22M541.25 80.36L532.75 65.64M539.5 77.33L542.67 77.78M539.5 77.33L538.3 80.3M534.5 68.67L531.33 68.22M534.5 68.67L535.7 65.7"/></g>
+<g class="fov-tl fov-e1" data-t="scenebot" style="--c:#2591c4"><rect class="fov-tf" x="568" y="56" width="172" height="253" rx="11"/></g>
+<g class="fov-tlab fov-e1"><rect class="fov-tlb fov-tlb-n" x="573" y="276" width="105" height="28" rx="5"/><rect class="fov-tlb fov-tlb-w" x="573" y="273" width="120.82" height="31" rx="5"/><text class="fov-t22 fov-ink fov-tlt" x="580" y="295.5">SceneBot</text></g>
+<g class="fov-snow fov-e1" style="--d:0ms"><circle class="fov-snow-bg" cx="723" cy="73" r="11.5"/><path class="fov-snow-ln" d="M714.5 73L731.5 73M718 73L716.03 75.52M718 73L716.03 70.48M728 73L729.97 70.48M728 73L729.97 75.52M718.75 80.36L727.25 65.64M720.5 77.33L721.7 80.3M720.5 77.33L717.33 77.78M725.5 68.67L724.3 65.7M725.5 68.67L728.67 68.22M727.25 80.36L718.75 65.64M725.5 77.33L728.67 77.78M725.5 77.33L724.3 80.3M720.5 68.67L717.33 68.22M720.5 68.67L721.7 65.7"/></g>
+<g class="fov-sel" style="--c:#b77942"><rect class="fov-tf-sel" x="382" y="56" width="172" height="253" rx="11"/></g>
+</svg>
+</div>
+<div class="fov-p fov-pd"><div class="fov-bg fov-e1"></div>
+<svg class="fov-s fov-dn" viewBox="0 0 270 538" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(d)</tspan> Unitree G1</text>
+<text class="fov-t22 fov-ink fov-cap-d fov-e4" x="136" y="78" text-anchor="middle"><tspan x="136">joint targets and</tspan><tspan x="136" dy="22">PD gains, 50&#8239;Hz</tspan></text>
+</svg>
+<svg class="fov-s fov-dr" viewBox="0 0 426 359" focusable="false">
+<text class="fov-ttl fov-e1" x="20" y="38" style="--d:120ms"><tspan class="fov-ttl-l">(d)</tspan> Unitree G1</text>
+<text class="fov-t22 fov-ink fov-cap-d fov-e4" x="114.5" y="154" text-anchor="middle"><tspan x="114.5">joint targets and</tspan><tspan x="114.5" dy="22">PD gains, 50&#8239;Hz</tspan></text>
+</svg>
+<img class="fov-im fov-g1 fov-e1 fov-im-g1" src="assets/fig/ov/g1.webp" width="400" height="677" alt="" loading="lazy" decoding="async">
+<svg class="fov-s fov-over fov-dn" viewBox="0 0 270 538" focusable="false"><g class="fov-e1"><rect class="fov-g1f" x="39" y="118" width="194" height="328" rx="11"/></g></svg>
+<svg class="fov-s fov-over fov-dr" viewBox="0 0 426 359" focusable="false"><g class="fov-e1"><rect class="fov-g1f" x="229" y="52" width="173" height="293" rx="11"/></g></svg>
+</div>
+<svg class="fov-x fov-x-l4" viewBox="0 0 1818 562" focusable="false">
+<path class="fov-loop fov-draw" pathLength="1" d="M1682 456L1682 549Q1682 558 1673 558L521 558Q512 558 512 549L512 215Q512 206 521 206L538 206"/>
+<g class="fov-loop-ah"><path class="fov-ah fov-ah-loop" d="M544 206L536 209.36L538.24 206L536 202.64Z"/></g>
+<path class="fov-loop-p" pathLength="1" d="M1682 456L1682 549Q1682 558 1673 558L521 558Q512 558 512 549L512 215Q512 206 521 206L538 206"/>
+<path class="fov-bc fov-draw" pathLength="1" d="M1188 288H1212"/>
+<g class="fov-bc-ah"><path class="fov-ah fov-ah-hs" d="M1219 288L1210 291.78L1212.52 288L1210 284.22Z"/></g>
+<path class="fov-cd fov-draw" pathLength="1" d="M1514 270H1571"/>
+<path class="fov-cd-p" d="M1514 270H1571"/>
+<g class="fov-cd-ah"><path class="fov-ah" d="M1579 270L1570 273.78L1572.52 270L1570 266.22Z"/></g>
+<rect class="fov-ghost" x="350.27" y="343.5" width="40.27" height="33" rx="2" vector-effect="non-scaling-stroke" style="--ox:350.27px;--oy:343.5px;--tx:627.33;--ty:-241.5;--sx:5.1380;--sy:6.3636"/>
+</svg>
+<svg class="fov-x fov-x-l2" viewBox="0 0 1216 965" focusable="false">
+<path class="fov-loop fov-draw" pathLength="1" d="M1105.5 929L1105.5 944Q1105.5 953 1096.5 953L19 953Q10 953 10 944L10 567Q10 558 19 558L523 558Q532 558 532 549L532 211Q532 202 541 202L558 202"/>
+<g class="fov-loop-ah"><path class="fov-ah fov-ah-loop" d="M564 202L556 205.36L558.24 202L556 198.64Z"/></g>
+<path class="fov-loop-p" pathLength="1" d="M1105.5 929L1105.5 944Q1105.5 953 1096.5 953L19 953Q10 953 10 944L10 567Q10 558 19 558L523 558Q532 558 532 549L532 211Q532 202 541 202L558 202"/>
+<path class="fov-bc fov-draw" pathLength="1" d="M560 540V569"/>
+<g class="fov-bc-ah"><path class="fov-ah fov-ah-hs" d="M560 576L556.22 567L560 569.52L563.78 567Z"/></g>
+<path class="fov-cd fov-draw" pathLength="1" d="M768 768H1005"/>
+<path class="fov-cd-p" d="M768 768H1005"/>
+<g class="fov-cd-ah"><path class="fov-ah" d="M1013 768L1004 771.78L1006.52 768L1004 764.22Z"/></g>
+<rect class="fov-ghost" x="370.27" y="339.5" width="40.27" height="33" rx="2" vector-effect="non-scaling-stroke" style="--ox:370.27px;--oy:339.5px;--tx:627.33;--ty:-241.5;--sx:5.1380;--sy:6.3636"/>
+</svg>
+<svg class="fov-x fov-x-l1" viewBox="0 0 530 1938.03" focusable="false">
+<path class="fov-loop fov-draw" pathLength="1" d="M411.4 1837.05L411.4 1917.03Q411.4 1926.03 402.4 1926.03L19 1926.03Q10 1926.03 10 1917.03L10 729Q10 720 19 720L36 720"/>
+<g class="fov-loop-ah"><path class="fov-ah fov-ah-loop" d="M42 720L34 723.36L36.24 720L34 716.64Z"/></g>
+<path class="fov-loop-p" pathLength="1" d="M411.4 1837.05L411.4 1917.03Q411.4 1926.03 402.4 1926.03L19 1926.03Q10 1926.03 10 1917.03L10 729Q10 720 19 720L36 720"/>
+<path class="fov-bc fov-draw" pathLength="1" d="M153.58 1430V1454"/>
+<g class="fov-bc-ah"><path class="fov-ah fov-ah-hs" d="M153.58 1461L149.8 1452L153.58 1454.52L157.36 1452Z"/></g>
+<path class="fov-cd fov-draw" pathLength="1" d="M271.6 1683.54H318.39"/>
+<path class="fov-cd-p" d="M271.6 1683.54H318.39"/>
+<g class="fov-cd-ah"><path class="fov-ah" d="M326.39 1683.54L317.39 1687.32L319.91 1683.54L317.39 1679.76Z"/></g>
+<rect class="fov-ghost" x="372.27" y="339.5" width="40.27" height="33" rx="2" vector-effect="non-scaling-stroke" style="--ox:372.27px;--oy:339.5px;--tx:-213.27;--ty:631.5;--sx:8.7404;--sy:5.6970"/>
+</svg>
+<div class="fov-tip" aria-hidden="true"></div>
+        </div>
+        <div class="fov-ctl"></div>
+        </div>
+        <p class="fov-alt" id="fov-alt">System overview: (a) a reference motion with one-hot objective weights per segment; (b) every 0.2 s, MATCHA feeds the reference, the robot state, and the objective weights, from human preference or an LLM agent, to a Q-network that scores each tracker with each start frame up to 3 s back, next to a hexagon that sketches each tracker&rsquo;s strengths; (c) the chosen frozen tracker sends joint targets and PD gains to (d) the G1. In the example, the reference has four segments, hand, approach, carry, and walk; their objective weights are one-hot on Wrist, Global, Object, and Global (Posture has none). The candidate start frames are the last 3&#8239;s of the reference. Of the values of the four trackers SONIC, GAC, SceneBot, and HERO-S at each start frame from 3&#8239;s back to now, the highest is HERO-S starting 0.6&#8239;s before now: a rewind, so the chosen start lies before now. The chosen frozen tracker, HERO-S, runs from the chosen start and sends joint targets and PD gains to the G1 at 50&#8239;Hz; the robot state goes back to the scheduler.</p>
+        <figcaption>Every 0.2&#8239;s, MATCHA scores all 124 tracker/start-frame pairs, including rewinds up to 3&#8239;s; the best pair runs until the next decision. The hexagon sketches each tracker&rsquo;s strengths.</figcaption>
+      </figure>
+      <!-- /fov:fig -->
+    </div>
+  </section>
+
+  <!-- ============ More runs: real robot and simulation (dark, after the method) ============ -->
+  <section class="worlds more" id="more-runs" aria-labelledby="more-runs-h">
+    <div class="wrap">
+      <div class="car-block" id="real-demos">
+        <div class="car-head">
+          <div>
+            <p class="eyebrow light">Real robot · online</p>
+            <h3 class="subhead more-runs" id="more-runs-h">More real-robot runs</h3>
+          </div>
+          <div class="car-nav">
+            <button class="car-btn prev" type="button" aria-label="Previous videos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="car-btn next" type="button" aria-label="Next videos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <div class="carousel" data-carousel tabindex="0" aria-label="More real-robot runs">
+          <div class="car-track">
+            <div class="car-item">
+              <figure class="clip">
+                <video src="media/g1-down-stairs-box-tag.mp4" poster="media/poster/g1-down-stairs-box-tag.jpg"
+                       muted loop playsinline preload="none" width="1280" height="720"></video>
+                <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: step down the stairs, pick up a box, and put it down"></button>
+              </figure>
+              <p class="cap">Step down the stairs, pick up a box, and put it down.</p>
+            </div>
+            <div class="car-item">
+              <figure class="clip">
+                <video src="media/g1-stairs-then-wave-tag.mp4" poster="media/poster/g1-stairs-then-wave-tag.jpg"
+                       muted loop playsinline preload="none" width="1280" height="720"></video>
+                <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: climb stairs, then wave"></button>
+              </figure>
+              <p class="cap">Climb stairs, then wave.</p>
+            </div>
+            <div class="car-item">
+              <figure class="clip">
+                <video src="media/g1-dance-then-walk-tag.mp4" poster="media/poster/g1-dance-then-walk-tag.jpg"
+                       muted loop playsinline preload="none" width="1280" height="720"></video>
+                <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: dance, then walk"></button>
+              </figure>
+              <p class="cap">Dance, then walk.</p>
+            </div>
+            <div class="car-item">
+              <figure class="clip">
+                <video src="media/g1-dance-then-box-tag.mp4" poster="media/poster/g1-dance-then-box-tag.jpg"
+                       muted loop playsinline preload="none" width="1280" height="720"></video>
+                <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: dance, then carry a box and put it down"></button>
+              </figure>
+              <p class="cap">Dance, then carry a box and put it down.</p>
+            </div>
+            <div class="car-item">
+              <figure class="clip">
+                <video src="media/g1-walk-then-hands-tag.mp4" poster="media/poster/g1-walk-then-hands-tag.jpg"
+                       muted loop playsinline preload="none" width="1280" height="720"></video>
+                <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: walk, then tabletop hand motion"></button>
+              </figure>
+              <p class="cap">Walk, then tabletop hand motion.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="src-block" id="reference-sources">
+        <p class="eyebrow light">Real robot · reference sources</p>
+        <h3 class="subhead more-runs">Two sources of reference motion</h3>
+        <p class="src-intro">Both kinds run online on the G1.</p>
+        <div class="src-grid">
+          <p class="src-title t1">Recorded with our own motion capture</p>
+          <p class="src-title t2">Stitched in simulation from two clips</p>
+          <figure class="clip v1">
+            <video src="media/mocap-step-down-push-door.mp4?v=70b66fd6" poster="media/poster/mocap-step-down-push-door.jpg?v=89b1582e"
+                   muted loop playsinline preload="metadata" width="1280" height="720"></video>
+            <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: our motion-capture recording, step down, then push a door open"></button>
+            <figcaption><span class="lbl">Step down, then push a door open</span></figcaption>
+          </figure>
+          <figure class="clip v2">
+            <video src="media/sim-stitch-1-climb.mp4" poster="media/poster/sim-stitch-1-climb.jpg"
+                   muted loop playsinline preload="metadata" width="1280" height="720"></video>
+            <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: first clip, climb stairs"></button>
+            <figcaption><span class="lbl">Climb stairs</span></figcaption>
+          </figure>
+          <span class="plus" aria-hidden="true">+</span>
+          <figure class="clip v3">
+            <video src="media/sim-stitch-2-heart.mp4" poster="media/poster/sim-stitch-2-heart.jpg"
+                   muted loop playsinline preload="metadata" width="1280" height="720"></video>
+            <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: second clip, turn, then draw a heart"></button>
+            <figcaption><span class="lbl">Turn, draw a heart</span></figcaption>
+          </figure>
+        </div>
+        <p class="cap">The stitched reference is shown as MATCHA tracks it in MuJoCo, one video per clip.</p>
+      </div>
+      <div class="sim-block" id="sim-demos">
+        <p class="eyebrow light">Simulation · IsaacSim</p>
+        <h3 class="subhead more-runs">Simulation demos</h3>
+        <div class="sim-row">
+          <div class="sim-item">
+            <figure class="clip">
+              <video src="media/sim-ours-long-isaac-a.mp4" poster="media/poster/sim-ours-long-isaac-a.jpg"
+                     muted loop playsinline preload="none" width="1280" height="720"></video>
+              <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: simulation, a long task with one-hot weights"></button>
+            </figure>
+            <p class="cap">Long task, one-hot weights.</p>
+          </div>
+          <div class="sim-item">
+            <figure class="clip">
+              <video src="media/sim-ours-long-isaac-b.mp4" poster="media/poster/sim-ours-long-isaac-b.jpg"
+                     muted loop playsinline preload="none" width="1280" height="720"></video>
+              <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: simulation, a long task with one-hot weights that ends with carrying a box"></button>
+            </figure>
+            <p class="cap">Long task, one-hot weights, ending with a box.</p>
+          </div>
+          <div class="sim-item">
+            <figure class="clip clip-letterbox">
+              <video src="media/sim-ours-llm-isaac.mp4" poster="media/poster/sim-ours-llm-isaac.jpg"
+                     muted loop playsinline preload="none" width="1280" height="690"></video>
+              <button class="clip-toggle" type="button" aria-pressed="false" aria-label="Pause or play video: simulation, a long task with weights from the LLM agent"></button>
+            </figure>
+            <p class="cap">Long task, weights from the LLM agent.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 Handovers and rewinding ============ -->
+  <section class="section" id="rewinding" aria-labelledby="rewinding-h">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="eyebrow">03 &middot; Handovers and rewinding</p>
+        <h2 id="rewinding-h">Choosing the right tracker is not enough</h2>
+        <p class="sec-text">The transitions between trackers should be learned rather than hand-written: learning which tracker runs, when to hand over, and from which reference frame to start improves completion over the hard switch.</p>
+      </header>
+      <div class="split split-text">
+        <div class="split-copy">
+          <p class="sec-text">Even without external disturbances, retraining without rewinding lowers held-out long-task completion from 84.1% and 68.5% to 75.4% and 58.9%. Rewinding also helps against pushes never seen in training. For six seeds, we trained one scheduler with and one without rewinding from scratch, both without pushes. Under strong backward pushes before stairs, pooled over five settings (impulses of 2.0, 2.5, and 3.0&#8239;m/s and two mixed pose and velocity disturbances), the one with rewinding completes more episodes for every seed in both simulators, by 5.12&nbsp;&plusmn;&nbsp;0.57 points in IsaacSim and 4.17&nbsp;&plusmn;&nbsp;0.69 in MuJoCo (mean &plusmn; standard error across training seeds).</p>
+          <p class="sec-text">On the G1, a person holds the robot back for the first 2&#8239;s of a dance-to-walk reference, in two online runs with the distance guards disabled. MATCHA rewinds the reference by about 1.5&#8239;s, the lag falls from 51.6 to 10.9&#8239;cm, and the run completes; with rewinding disabled, a tilt guard stops it.</p>
+        </div>
+        <!-- frw:fig -->
+        <figure class="fig frw" data-frw>
+          <div class="frw-board">
+            <div class="frw-vis">
+              <div class="frw-top">
+                <p class="frw-legend" aria-hidden="true"><span class="frw-li"><i class="frw-sw"></i>reference pose</span><span class="frw-li">gap: pelvis&ndash;reference distance</span></p>
+                <div class="frw-ctl"></div>
+              </div>
+              <div class="frw-grid" aria-hidden="true">
+                <p class="frw-rh frw-rh-m"><span>MATCHA</span></p>
+                <p class="frw-rh frw-rh-n"><span>no rewind</span></p>
+                <p class="frw-ch frw-ch-1"><span>17.60&#8239;s</span></p>
+                <p class="frw-ch frw-ch-2"><span>19.20&#8239;s</span></p>
+                <p class="frw-ch frw-ch-3"><span>end of episode</span></p>
+                <div class="frw-tile frw-m1" data-k="m1">
+                  <div class="frw-ph"><video src="media/fig/rw-matcha-1760.mp4?v=h961739ca" poster="media/poster/fig/rw-matcha-1760.jpg?v=hd0fd816f" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip" style="--c: var(--scenebot)">SceneBot</span><span class="frw-val">gap <span class="frw-num">0.53</span>&#8239;m</span></p>
+                </div>
+                <div class="frw-tile frw-m2" data-k="m2">
+                  <div class="frw-ph"><video src="media/fig/rw-matcha-1920.mp4?v=hc0cf49cb" poster="media/poster/fig/rw-matcha-1920.jpg?v=h520282be" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip" style="--c: var(--hero-s)">HERO-S</span><span class="frw-val">gap <span class="frw-num">0.15</span>&#8239;m</span></p>
+                </div>
+                <div class="frw-tile frw-m3" data-k="m3">
+                  <div class="frw-ph"><video src="media/fig/rw-matcha-end.mp4?v=h21d321f0" poster="media/poster/fig/rw-matcha-end.jpg?v=h8fe4044a" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip" style="--c: var(--hero-s)">HERO-S</span><span class="frw-val frw-out">completes 23.94&#8239;s</span></p>
+                </div>
+                <div class="frw-tile frw-n1" data-k="n1">
+                  <div class="frw-ph"><video src="media/fig/rw-norewind-1760.mp4?v=h67b41497" poster="media/poster/fig/rw-norewind-1760.jpg?v=he2dd5ba4" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip frw-chip-w" style="--c: var(--sonic)">SONIC</span><span class="frw-val">gap <span class="frw-num">1.28</span>&#8239;m</span></p>
+                </div>
+                <div class="frw-tile frw-n2" data-k="n2">
+                  <div class="frw-ph"><video src="media/fig/rw-norewind-1920.mp4?v=h3bc283ca" poster="media/poster/fig/rw-norewind-1920.jpg?v=h54c8eb4a" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip frw-chip-w" style="--c: var(--sonic)">SONIC</span><span class="frw-val">gap <span class="frw-num">1.71</span>&#8239;m</span></p>
+                </div>
+                <div class="frw-tile frw-n3" data-k="n3">
+                  <div class="frw-ph"><video src="media/fig/rw-norewind-end.mp4?v=h548f9695" poster="media/poster/fig/rw-norewind-end.jpg?v=h25b294e4" muted loop playsinline preload="none" disablepictureinpicture width="864" height="480"></video></div>
+                  <p class="frw-lab"><span class="frw-chip" style="--c: var(--scenebot)">SceneBot</span><span class="frw-val frw-out">falls 20.86&#8239;s</span></p>
+                </div>
+              </div>
+              <div class="frw-plot">
+                <div class="frw-lane" aria-hidden="true">
+                  <span class="frw-mk" style="--t: 17.6"><i class="frw-tri"></i><span>17.60&#8239;s</span></span>
+                  <span class="frw-mk" style="--t: 19.2"><i class="frw-tri"></i><span>19.20&#8239;s</span></span>
+                  <span class="frw-mk" style="--t: 20.86"><i class="frw-tri"></i><span>20.86&#8239;s</span></span>
+                </div>
+                <div class="frw-yl" aria-hidden="true">
+                  <p class="frw-ytitle"><span>executed</span><span>frame <i>p</i><sub>t</sub> (s)</span></p>
+                  <span class="frw-yt" style="--p: 16">16</span>
+                  <span class="frw-yt" style="--p: 18">18</span>
+                  <span class="frw-yt" style="--p: 20">20</span>
+                  <span class="frw-yt" style="--p: 22">22</span>
+                </div>
+                <div class="frw-pa" aria-hidden="true">
+                  <div class="frw-band" style="--p0: 17.76; --p1: 21.94"></div>
+                  <span class="frw-yax"></span>
+                  <span class="frw-lbl frw-l-st">stairs <span class="frw-l-st2">(reference)</span></span>
+                  <div class="frw-rv" data-rv="n"><svg viewBox="16.2 -22.3 8.1 7" preserveAspectRatio="none" focusable="false"><path class="frw-ln frw-ln-n" d="M16.2 -16.2 L20.86 -20.86"/></svg></div>
+                  <div class="frw-rv" data-rv="a"><svg viewBox="16.2 -22.3 8.1 7" preserveAspectRatio="none" focusable="false"><path class="frw-ln frw-ln-m" d="M16.2 -16.2 L17.58 -17.58"/></svg></div>
+                  <div class="frw-rv" data-rv="d"><svg viewBox="16.2 -22.3 8.1 7" preserveAspectRatio="none" focusable="false"><path class="frw-ln frw-ln-m" d="M17.6 -17.6 L17.6 -15.6"/></svg></div>
+                  <div class="frw-rv" data-rv="b"><svg viewBox="16.2 -22.3 8.1 7" preserveAspectRatio="none" focusable="false"><path class="frw-ln frw-ln-m" d="M17.6 -15.6 L23.94 -21.94"/></svg></div>
+                  <span class="frw-push" style="--t: 16.78"></span>
+                  <span class="frw-lbl frw-l-push" style="--t: 16.78">push</span>
+                  <span class="frw-rot frw-r-nr" style="--t: 17.84; --p: 17.84"><span class="frw-lbl">no rewind</span></span>
+                  <span class="frw-rot frw-r-ea" style="--t: 18.64; --p: 17.64"><span class="frw-lbl frw-ink">2.0&#8239;s earlier</span></span>
+                  <span class="frw-xm" style="--t: 20.86; --p: 20.86"><svg viewBox="0 0 10 10" focusable="false"><path d="M1 1 9 9M1 9 9 1"/></svg></span>
+                  <span class="frw-end" style="--t: 23.94; --p: 21.94"></span>
+                  <span class="frw-lbl frw-ink frw-l-m">MATCHA</span>
+                </div>
+                <p class="frw-bl frw-bl-m" aria-hidden="true">MATCHA</p>
+                <p class="frw-bl frw-bl-n" aria-hidden="true">no rewind</p>
+                <div class="frw-bar frw-bar-m" aria-hidden="true">
+                  <span class="frw-seg" style="--t0: 16.2; --t1: 17.2; --c: var(--hero-s)"></span>
+                  <span class="frw-seg" style="--t0: 17.2; --t1: 17.6; --c: var(--sonic)"></span>
+                  <span class="frw-seg" style="--t0: 17.6; --t1: 18.6; --c: var(--scenebot)"></span>
+                  <span class="frw-seg" style="--t0: 18.6; --t1: 20.4; --c: var(--hero-s)"></span>
+                  <span class="frw-seg" style="--t0: 20.4; --t1: 23.4; --c: var(--scenebot)"></span>
+                  <span class="frw-seg frw-seg-last" style="--t0: 23.4; --t1: 23.96; --c: var(--hero-s)"></span>
+                  <span class="frw-bt frw-bt-s" style="--t0: 16.2; --t1: 17.2">HERO-S</span>
+                  <span class="frw-bt" style="--t0: 18.6; --t1: 20.4">HERO-S</span>
+                  <span class="frw-bt" style="--t0: 20.4; --t1: 23.4">SceneBot</span>
+                </div>
+                <div class="frw-bar frw-bar-n" aria-hidden="true">
+                  <span class="frw-seg" style="--t0: 16.2; --t1: 17.2; --c: var(--hero-s)"></span>
+                  <span class="frw-seg" style="--t0: 17.2; --t1: 20; --c: var(--sonic)"></span>
+                  <span class="frw-seg frw-seg-last" style="--t0: 20; --t1: 20.88; --c: var(--scenebot)"></span>
+                  <span class="frw-bt frw-bt-s" style="--t0: 16.2; --t1: 17.2">HERO-S</span>
+                  <span class="frw-bt frw-bt-w" style="--t0: 17.2; --t1: 20">SONIC</span>
+                  <span class="frw-bx" style="--t: 20.88"><svg viewBox="0 0 10 12" focusable="false"><path d="M1 1 9 11M1 11 9 1"/></svg><span>falls at 20.86&#8239;s</span></span>
+                </div>
+                <p class="frw-xl" aria-hidden="true">elapsed</p>
+                <div class="frw-xa" aria-hidden="true">
+                  <span class="frw-xt" style="--t: 17">17</span>
+                  <span class="frw-xt" style="--t: 18">18</span>
+                  <span class="frw-xt" style="--t: 19">19</span>
+                  <span class="frw-xt" style="--t: 20">20</span>
+                  <span class="frw-xt" style="--t: 21">21</span>
+                  <span class="frw-xt" style="--t: 22">22</span>
+                  <span class="frw-xt" style="--t: 23">23</span>
+                  <span class="frw-xt" style="--t: 24">24<span class="frw-u">&#8239;s</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="frw-alt">
+              <p>The same start and the same backward push for MATCHA and for the separately trained no-rewind scheduler. Each snapshot is a short loop of the episode that starts at its moment, showing the robot with the reference pose translucent; gap: pelvis&ndash;reference distance.</p>
+              <ul>
+                <li>MATCHA: at 17.60&#8239;s, SceneBot, gap 0.53&#8239;m; at 19.20&#8239;s, HERO-S, gap 0.15&#8239;m; at the end of the episode, HERO-S, completes 23.94&#8239;s.</li>
+                <li>No rewind: at 17.60&#8239;s, SONIC, gap 1.28&#8239;m; at 19.20&#8239;s, SONIC, gap 1.71&#8239;m; at the end of the episode, SceneBot, falls 20.86&#8239;s.</li>
+              </ul>
+              <p>Plot of the executed frame of the reference, in seconds, against elapsed time from 16.2 to 24.3&#8239;s, with the stairs of the reference between its frames at 17.76 and 21.94&#8239;s. After the push at 16.78&#8239;s, at 17.60&#8239;s MATCHA&rsquo;s executed frame goes 2.0&#8239;s earlier, from 17.60 to 15.60&#8239;s, then advances to the end of the reference, 21.94&#8239;s, at 23.94&#8239;s. Without rewinding, the executed frame keeps pace with elapsed time until the fall at 20.86&#8239;s.</p>
+              <p>Tracker in control, MATCHA: HERO-S until 17.20&#8239;s, SONIC until 17.60&#8239;s, SceneBot until 18.60&#8239;s, HERO-S until 20.40&#8239;s, SceneBot until 23.40&#8239;s, then HERO-S. No rewind: HERO-S until 17.20&#8239;s, SONIC until 20.00&#8239;s, then SceneBot until it falls at 20.86&#8239;s.</p>
+            </div>
+          </div>
+          <figcaption>Recovery after a backward push. From the same start and push, MATCHA hands over to SceneBot, rewinds the reference by 2.0&#8239;s, and completes the task; the separately trained no-rewind scheduler lags and falls.</figcaption>
+        </figure>
+        <!-- /frw:fig -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BibTeX (dark) ============ -->
+  <section class="bibtex" id="bibtex" aria-labelledby="bibtex-h">
+    <div class="wrap">
+      <div class="bib-head">
+        <h2 id="bibtex-h">BibTeX</h2>
+        <button class="copy-btn" id="copy-bib" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span class="copy-label">Copy</span></button>
+      </div>
+<pre><code id="bibtex-code">@misc{he2026matcha,
+  title  = {Playing to Their Strengths: Matching Task Objectives to Humanoid Motion-Tracker Capabilities},
+  author = {He, Xialin and Dong, Runpei and Ni, Wentao and Gupta, Saurabh and Yang, Ruihan and Liu, C. Karen},
+  year   = {2026}
+}</code></pre>
+    </div>
+  </section>
+</main>
+
+<button class="to-top" id="to-top" type="button" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+</body>
+</html>

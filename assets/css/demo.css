@@ -1,0 +1,172 @@
+/* "Interactive demo" (#compose, block [data-dmo]): everything under .dmo. Tokens from theme.css (inks, board ring, easing) and
+   site.css (tracker colours); sand of the "How MATCHA decides" card (motion.css). The markup alone is the complete fallback
+   (poster, disabled chips, the default chain's timeline, the note); demo.js adds .dmo-js at once (the note's text waits, its row stays)
+   and .dmo-live once the 3D view runs. */
+.dmo { --dmo-sand: #fbe9c2; --dmo-sand-line: #d6ad5a; --dmo-sand-ink: #5c410b; --dmo-sand-on: #f4d283; --dmo-sand-on-line: #a87b1e; --dmo-sand-lt: #fdf5e3; --dmo-stage: #f2f2f4; }
+.dmo [hidden] { display: none !important; }
+.dmo button { font: inherit; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dmo button:disabled, .dmo button[aria-disabled="true"] { cursor: default; }
+.dmo svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dmo .sec-head { margin-bottom: clamp(22px, 2.6vw, 36px); }
+.dmo .sec-head .sec-text { margin: 0; }
+
+/* ---- the board: a white card like "How MATCHA decides"; desktop = chips | actions, viewer, timeline, foot (DOM: chips, viewer, actions) */
+.dmo-board {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "chips act" "view view" "tl tl" "foot foot";
+  align-items: center; column-gap: 12px; border-radius: 28px; background: #fff; box-shadow: var(--th-board); padding: clamp(16px, 2.2vw, 28px);
+}
+.dmo-chips { grid-area: chips; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.dmo-act { grid-area: act; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.dmo-view { grid-area: view; margin-top: 16px; }
+.dmo-tl { grid-area: tl; }
+.dmo-foot { grid-area: foot; }
+
+/* ---- chips: one pill per activity; picked = ink with its place 1-3, unpicked = a small plus */
+.dmo-chip {
+  display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 9px; border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, .12); background: #fff; color: var(--text); font-size: 15px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap;
+  transition: background-color .25s var(--th-ease), border-color .25s var(--th-ease), color .25s var(--th-ease), opacity .25s var(--th-ease);
+}
+.dmo-n {
+  display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .055); color: var(--text-2);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color .25s var(--th-ease), color .25s var(--th-ease);
+}
+.dmo-n svg { width: 12px; height: 12px; stroke-width: 2; }
+.dmo-chip.is-on { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
+.dmo-chip.is-on .dmo-n { background: rgba(255, 255, 255, .2); color: #fff; }
+.dmo-chip:disabled:not(.is-on), .dmo-chip.is-dis { opacity: .42; }
+.dmo-live .dmo-chip:not(.is-on):not(.is-dis):hover { border-color: rgba(0, 0, 0, .28); }
+.dmo-live .dmo-chip.is-on:hover { background: #000; }
+.dmo-chip:active:not(:disabled):not(.is-dis), .dmo-play:active:not(:disabled), .dmo-pill:active:not(:disabled) { transform: scale(.98); }
+
+/* ---- round play / pause / replay (the card's icons), hairline pills */
+.dmo-play {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: #1d1d1f; color: #fff;
+  transition: background-color .25s var(--th-ease), opacity .25s var(--th-ease), transform .25s var(--th-ease);
+}
+.dmo-play:disabled { opacity: .42; }
+.dmo-play svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.dmo-play .i-play { fill: currentColor; stroke-width: 1.4; }
+.dmo-play .i-replay { stroke-width: 2.2; }
+.dmo-play .i-pause, .dmo-play .i-replay { display: none; }
+.dmo[data-dmo-play="pause"] .dmo-play .i-pause { display: block; }
+.dmo[data-dmo-play="pause"] .dmo-play .i-play, .dmo[data-dmo-play="replay"] .dmo-play .i-play { display: none; }
+.dmo[data-dmo-play="replay"] .dmo-play .i-replay { display: block; }
+.dmo-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 15px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, .14);
+  background: transparent; color: var(--text); font-size: 14.5px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap;
+  transition: background-color .25s var(--th-ease), border-color .25s var(--th-ease), color .25s var(--th-ease), opacity .25s var(--th-ease), transform .25s var(--th-ease);
+}
+.dmo-pill svg { width: 16px; height: 16px; }
+.dmo-pill:disabled { opacity: .42; }
+.dmo-live .dmo-pill:hover:not(:disabled) { background: rgba(0, 0, 0, .04); }
+.dmo-pill.dmo-q { height: 36px; padding: 0 12px 0 10px; border-color: transparent; color: var(--text-2); font-size: 13px; position: relative; }
+.dmo-pill.dmo-q::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; } /* 44 px tall target */
+.dmo-sw { width: 14px; height: 14px; border-radius: 50%; background: rgba(244, 210, 131, .42); box-shadow: inset 0 0 0 1px rgba(168, 123, 30, .55); transition: background-color .25s var(--th-ease); }
+.dmo-ref[aria-pressed="true"] { background: rgba(0, 0, 0, .05); color: var(--text); }
+.dmo-ref[aria-pressed="true"] .dmo-sw { background: var(--dmo-sand-on); }
+.dmo-reset.is-hot { color: var(--text); background: rgba(0, 0, 0, .05); }
+
+/* ---- the viewer: a reserved box (aspect-ratio), the poster underneath, the canvas fades in over it; nothing drawn over the robot */
+.dmo-view {
+  position: relative; overflow: hidden; border-radius: 18px; background: var(--dmo-stage); aspect-ratio: 2 / 1; width: 100%;
+  max-height: max(240px, min(62vh, calc(100vh - 346px))); /* the whole board (chips to tools, ~280 px without the view) fits under the nav */
+  isolation: isolate; contain: layout paint;
+}
+.dmo-view img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.dmo-view .dmo-pm { display: none; } /* phones: the 4:3 still (a display:none lazy image is never fetched) */
+@media (max-width: 760px) { .dmo-view .dmo-pd { display: none; } .dmo-view .dmo-pm { display: block; } }
+.dmo-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; outline: none; transition: opacity .3s var(--th-ease); }
+.dmo-cv.is-in { opacity: 1; }
+.dmo-cv.is-in.is-swap { opacity: 0; transition-duration: .125s; }
+.dmo-empty .dmo-cv.is-in { opacity: .3; } /* nothing picked: the last run stays, faded */
+.dmo-cv.is-in.is-lost { opacity: 0; transition: none; } /* a lost WebGL context: the poster until the restore */
+.dmo-live .dmo-cv { cursor: grab; }
+.dmo-live .dmo-cv:active { cursor: grabbing; }
+.dmo-cv:focus-visible { box-shadow: inset 0 0 0 2px #1d1d1f; }
+.dmo-off .dmo-cv, .dmo-fail .dmo-cv { display: none; }
+
+/* ---- timeline: the reference lane in elapsed time (sand; the picked activities numbered, other parts lighter, walks unlabelled), the
+   tracker in control (played part full colour), one playhead */
+.dmo-tl { display: grid; grid-template-columns: 132px minmax(0, 1fr) 168px; column-gap: 16px; margin-top: 20px; }
+.dmo-ks { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; }
+.dmo-k { font-size: 12px; font-weight: 600; line-height: 28px; height: 28px; color: var(--text-2); white-space: nowrap; }
+.dmo-k + .dmo-k { margin-top: 2px; font-weight: 500; color: var(--text-3); }
+.dmo-lanes { grid-column: 2; grid-row: 1; position: relative; padding-bottom: 2px; touch-action: pan-y; }
+.dmo-live .dmo-lanes { cursor: pointer; }
+.dmo-segs { position: relative; height: 28px; }
+.dmo-seg {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 0 6px;
+  border-radius: 7px; background: var(--dmo-sand); box-shadow: inset 0 0 0 1px var(--dmo-sand-line); color: var(--dmo-sand-ink);
+  font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; box-sizing: border-box; border: 1px solid #fff; border-width: 0 1px;
+  transition: background-color .3s var(--th-ease), box-shadow .3s var(--th-ease);
+}
+.dmo-seg > i {
+  font-style: normal; display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: rgba(92, 65, 11, .12);
+  font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.dmo-seg.is-x, .dmo-seg.is-w { background: var(--dmo-sand-lt); box-shadow: inset 0 0 0 1px rgba(214, 173, 90, .5); font-weight: 500; }
+.dmo-seg.is-w { box-shadow: inset 0 0 0 1px rgba(214, 173, 90, .32); }
+.dmo-st { overflow: hidden; text-overflow: ellipsis; }
+.dmo-live .dmo-seg.is-on { background: var(--dmo-sand-on); box-shadow: inset 0 0 0 1.5px var(--dmo-sand-on-line); }
+.dmo-bar-t { position: relative; height: 10px; margin-top: 11px; border-radius: 5px; overflow: hidden; background: rgba(0, 0, 0, .06); outline: none; }
+.dmo-bar-t:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d1d1f; }
+.dmo-runs { position: absolute; inset: 0; }
+.dmo-run { position: absolute; top: 0; bottom: 0; background: var(--c); box-shadow: 1px 0 0 rgba(255, 255, 255, .7); }
+.dmo-veil { position: absolute; inset: 0; background: rgba(255, 255, 255, .78); transform: translateX(100%); will-change: transform; }
+.dmo-rls { position: relative; height: 18px; margin-top: 5px; }
+.dmo-rl { position: absolute; top: 0; font-size: 11.5px; font-weight: 600; line-height: 18px; color: var(--text-2); white-space: nowrap; padding-left: 1px; }
+.dmo-ph { position: absolute; left: 0; top: -5px; height: 59px; width: 2px; margin-left: -1px; border-radius: 1px; background: #1d1d1f; pointer-events: none; will-change: transform; }
+.dmo-ph::before { content: ""; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #1d1d1f; }
+.dmo-now {
+  grid-column: 3; grid-row: 1; align-self: start; margin: 30px 0 0; min-height: 18px; font-size: 12.5px; line-height: 18px; color: var(--text-3); white-space: nowrap;
+  font-variant-numeric: tabular-nums; contain: layout;
+}
+.dmo-now b { font-weight: 600; color: var(--text); }
+.dmo-now i, .dmo-leg i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: 0; }
+.dmo-tn { display: inline-block; min-width: 2.6em; text-align: right; }
+/* desktop: when some tracker run is too short for its own label, the legend takes the labels' row (no second row, nothing said twice) */
+.dmo-leg {
+  grid-column: 2; grid-row: 1; align-self: end; display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 18px; margin: 0 0 2px; font-size: 12px;
+  line-height: 18px; color: var(--text-3); visibility: hidden; pointer-events: none;
+}
+.dmo-needleg .dmo-leg { visibility: visible; }
+.dmo-needleg .dmo-rls { visibility: hidden; }
+.dmo-empty .dmo-segs > *, .dmo-empty .dmo-runs, .dmo-empty .dmo-rls, .dmo-empty .dmo-ph, .dmo-empty .dmo-leg, .dmo-empty .dmo-now { visibility: hidden; }
+.dmo-alt { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---- foot: hint (or the fallback note; while the script loads, its row stays and its text waits), the reference toggle, reset view */
+.dmo-foot {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 8px 20px; margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, .08);
+}
+.dmo-hint, .dmo-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.dmo-js:not(.dmo-fail):not(.dmo-off) .dmo-note { visibility: hidden; }
+.dmo-tools { display: flex; align-items: center; gap: 4px; margin-right: -6px; }
+
+/* ---- up to 1023 px: actions in a row under the viewer (Shuffle, then Play), readout above the timeline, legend below */
+@media (max-width: 1023px) {
+  .dmo-board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chips" "view" "act" "tl" "foot"; }
+  .dmo-act { justify-content: space-between; margin-top: 14px; }
+  .dmo-tl { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+  .dmo-ks { display: none; }
+  .dmo-lanes { grid-column: 1; grid-row: 2; }
+  .dmo-now { grid-column: 1; grid-row: 1; margin: 0 0 12px; }
+  .dmo-leg { grid-column: 1; grid-row: 3; align-self: start; margin: 4px 0 0; visibility: visible; }
+  .dmo-rls { display: none; }
+  .dmo-ph { height: 54px; }
+}
+@media (max-width: 760px) {
+  .dmo-board { padding: 14px 0 16px; border-radius: 22px; }
+  .dmo-chips { display: grid; grid-template-columns: 1fr 1fr; padding: 0 14px; }
+  .dmo-chip { font-size: 14.5px; padding-right: 12px; }
+  .dmo-view { margin-top: 14px; border-radius: 0; aspect-ratio: 4 / 3; }
+  .dmo-act, .dmo-tl, .dmo-foot { padding-left: 14px; padding-right: 14px; }
+  .dmo-foot { margin-top: 12px; flex-direction: column; align-items: flex-start; gap: 6px; } /* text row, then the tools: the same height with the note or the hint */
+  .dmo-tools { margin-left: -10px; margin-right: -8px; }
+  .dmo-seg { padding: 0 4px; font-size: 11.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dmo-chip, .dmo-play, .dmo-pill, .dmo-seg, .dmo-cv { transition: none; }
+}
+@media print { .dmo-cv { display: none; } .dmo-act, .dmo-tools { display: none; } }

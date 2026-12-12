@@ -1,0 +1,374 @@
+/* ==========================================================================
+   Capability sketch, section 01 (loaded after motion.css; behaviour in assets/js/capability.js).
+
+   index.html holds the whole block in its final state: the hexagon of Fig. 2(b) as inline SVG with every
+   label, the composition strip, the four steps as a list and the four tracker cards. That is what shows
+   without JavaScript, with reduced motion, and in print. capability.js adds .cx-js (cards and chart labels
+   isolate one tracker) and, when motion is allowed, .cx-anim with .cx-scroll (wide screens with a mouse:
+   the steps follow the scroll while the block is pinned) or .cx-auto (elsewhere: plays once in view).
+   Steps: .cx-b1 ... .cx-b4 (cumulative). Animated: transform, opacity, stroke-dashoffset, clip-path only (stroke
+   widths, fill opacities and button colours switch at once); same easing and timing scale as motion.css.
+   Before capability.js starts (JavaScript on and motion allowed, html.mo; written below as
+   .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)), specificity of one class like .cx-anim): the block
+   already has the animated layout, so that starting changes no height. If capability.js does not start, .cx-off
+   (set by it, or by the check in index.html's <head>) brings back the plain layout.
+   ========================================================================== */
+
+.cx {
+  --cx-ease: var(--mo-ease, cubic-bezier(.16, 1, .3, 1));
+  --cx-pop: var(--mo-ease-pop, cubic-bezier(.34, 1.56, .64, 1));
+  --cx-t1: var(--mo-t1, .18s); --cx-t2: var(--mo-t2, .36s); --cx-t3: var(--mo-t3, .6s);
+  --cx-t4: var(--mo-t4, .9s); --cx-t5: var(--mo-t5, 1.2s);
+  --cx-stagger: 420ms; /* one tracker shape after the other */
+  --cx-ctl-h: 2.2rem;  /* the row of step buttons (kept free before capability.js starts) */
+  position: relative; margin: .2rem 0 2.6rem;
+}
+.cx-stage {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas: "fig beats" "cards cards";
+  gap: 1.6rem clamp(1.6rem, 3.4vw, 3rem); align-items: center;
+}
+.cx-fig { grid-area: fig; margin: 0; min-width: 0; }
+.cx-beats { grid-area: beats; }
+.cx .trackers { grid-area: cards; margin: 0; }
+.cx-chart { position: relative; width: 100%; }
+
+/* ---------------------------------------------------------------- chart */
+.cx-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--sans); -webkit-user-select: none; user-select: none; }
+.cx-ring { fill: none; stroke: #e1e6ec; stroke-width: 1; }
+.cx-ring-o { fill: #fbfcfd; stroke: #c9d2dc; stroke-width: 1.2; }
+.cx-spoke { fill: none; stroke: #e1e6ec; stroke-width: 1; }
+.cx-ax { fill: var(--text); font-size: 14px; font-weight: 600; letter-spacing: .005em; }
+.cx-ax[data-ax="stairs"], .cx-ax[data-ax="wrist"] { font-weight: 750; }
+.cx-pf { fill: var(--c); fill-opacity: .16; }
+.cx-ps { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
+/* example: the two axes it needs, where SceneBot and GAC reach on them, and the order of the composition */
+.cx-hls { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; opacity: .62; }
+.cx-dot { fill: var(--c); stroke: #fff; stroke-width: 2; }
+.cx-bdc { fill: #fff; stroke: var(--c); stroke-width: 2.6; }
+.cx-bdn { fill: var(--text); font-size: 12px; font-weight: 800; }
+/* direct name labels: a dot in the tracker's colour, the name in text ink */
+.cx-nt { fill: var(--text); font-size: 13px; font-weight: 700; }
+.cx-nd { fill: var(--c); }
+.cx-nhit { fill: transparent; }
+
+/* composition strip (beat 4): which tracker runs each segment, in the order of Fig. 1(a) */
+.cx-strip { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .45rem .6rem; margin: .9rem 0 0; font-size: .86rem; line-height: 1.25; color: var(--text); }
+.cx-seg {
+  position: relative; display: inline-flex; align-items: center; gap: .5rem; padding: .36rem .75rem .36rem .4rem; border-radius: 999px;
+  background: #fff; border: 1px solid var(--line); overflow: hidden;
+}
+.cx-seg::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); transform-origin: 50% 100%; }
+.cx-n { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; font-size: .72rem; font-weight: 800; color: var(--text); background: #fff; box-shadow: inset 0 0 0 1.5px #9aa7b5; }
+.cx-act { font-weight: 600; }
+.cx-who { position: relative; display: inline-flex; align-items: center; gap: .35rem; padding-left: .55rem; border-left: 1px solid var(--line); font-weight: 700; }
+.cx-who .dot { box-shadow: none; width: 9px; height: 9px; }
+/* step 3 only: a light grey slot where the tracker's name comes in step 4 (the name is not decided yet) */
+.cx-who::after { content: ""; position: absolute; left: .55rem; right: .05rem; top: 50%; height: .5rem; margin-top: -.25rem; border-radius: 999px; background: #e3e8ee; opacity: 0; pointer-events: none; }
+.cx-hand { display: inline-flex; color: var(--text-3); }
+.cx-hand svg { width: 1.5rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cx-note { margin: .6rem 0 0; text-align: center; font-size: .8rem; line-height: 1.45; color: var(--text-3); }
+/* the note sits right under the chart, the strip under the note (the figcaption stays the figure's last child) */
+.cx-chart { grid-row: 1; }
+.cx-note { grid-row: 2; }
+.cx-strip { grid-row: 3; margin-top: .8rem; }
+/* wide screens: the pill's rounded end would clip the colour bar into a crescent; the dot and the name carry the colour */
+@media (min-width: 601px) { .cx-seg::before { display: none; } }
+
+/* ---------------------------------------------------------------- the four steps (all listed by default) */
+.cx-beats { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.05rem; align-self: center; }
+.cx-bt {
+  display: flex; align-items: baseline; gap: .55rem; margin: 0;
+  font-family: var(--serif); font-weight: 600; font-optical-sizing: auto; font-size: clamp(1.06rem, 1.45vw, 1.25rem); line-height: 1.28;
+  letter-spacing: -.01em; color: var(--text); text-wrap: balance;
+}
+.cx-bn {
+  flex: none; display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; transform: translateY(-.08em);
+  font: 700 .74rem/1 var(--sans); color: #fff; background: var(--accent);
+}
+.cx-bx { margin: .32rem 0 0 2rem; max-width: 60ch; font-size: .98rem; line-height: 1.6; color: #2e3a46; text-wrap: pretty; }
+.cx-bx a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.cx-bx a:hover { color: var(--accent-deep); }
+
+/* text alternative: read by screen readers, not shown */
+.cx-alt, .cx-vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---------------------------------------------------------------- interactive layer (.cx-js) */
+.cx .trackers li { position: relative; }
+.cx-hit {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+  background: transparent; border-radius: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.cx-hit:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.cx-js .trackers li { transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-js .trackers li.is-iso { border-color: transparent; box-shadow: inset 0 0 0 2px var(--c), 0 10px 26px rgba(20, 40, 48, .1); }
+/* kept by a click / tap / Enter (aria-pressed): a thicker ring on a white card, and a line in the tooltip; also
+   while the mouse is still on it (more specific than the hover ring) */
+.cx.cx-js .trackers li.is-pin { border-color: transparent; background: #fff; box-shadow: inset 0 0 0 3px var(--c), 0 12px 30px rgba(20, 40, 48, .14); }
+@media (hover: hover) and (pointer: fine) {
+  .cx-js .trackers li:hover { box-shadow: inset 0 0 0 1px var(--c), 0 8px 22px rgba(20, 40, 48, .08); }
+  .cx-js .cx-nm { cursor: pointer; }
+}
+
+/* step buttons (and pause / replay when the block plays by itself) */
+.cx-ctl { grid-area: ctl; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: var(--cx-ctl-h); }
+.cx-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cx-chip {
+  display: inline-flex; align-items: center; gap: .42rem; min-height: 2.2rem; padding: .3rem .8rem .3rem .38rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--text-2); font-size: .8rem; font-weight: 600; line-height: 1.1;
+}
+.cx-chip > span { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--paper-2); color: var(--text-2); font-size: .72rem; font-weight: 700; }
+.cx-chip:hover { border-color: rgba(31, 95, 174, .45); color: var(--accent); }
+.cx-chip.is-on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.cx-chip.is-on > span { background: var(--accent); color: #fff; }
+.cx-chip > b { font-weight: inherit; }
+.cx-play {
+  display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; margin-left: .15rem; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--text);
+}
+.cx-play svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cx-play .i-play { display: none; fill: currentColor; stroke-width: 1.4; }
+.cx-play .i-replay { display: none; stroke-width: 2.2; }
+.cx.is-paused .cx-play .i-play { display: block; }
+.cx.is-paused .cx-play .i-pause, .cx.is-ended .cx-play .i-pause, .cx.is-ended .cx-play .i-play { display: none; }
+.cx.is-ended .cx-play .i-replay { display: block; }
+.cx-ctl :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* tooltip: one tracker's strengths in words. It covers exactly the strip and the note under the chart (the grid
+   rows 2-3 of the figure are its containing block), so it never hides an axis label or a shape */
+.cx-fig { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.cx-tip {
+  position: absolute; z-index: 3; grid-row: 2 / 4; grid-column: 1; inset: .45rem 0 -.2rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem;
+  padding: .45rem .9rem; border-radius: 12px; pointer-events: none; text-align: center;
+  background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 40, 48, .14);
+  font-size: .82rem; line-height: 1.4; color: var(--text-2);
+  opacity: 0; transform: translate3d(0, 5px, 0); transition: opacity var(--cx-t1) ease, transform var(--cx-t2) var(--cx-ease);
+}
+.cx-tip.is-on { opacity: 1; transform: none; }
+.cx-tip b { display: inline-flex; align-items: center; gap: .4rem; font-size: .88rem; color: var(--text); }
+.cx-tip .dot { box-shadow: none; }
+.cx-tip span { display: block; }
+.cx-tip small { display: inline-block; margin-left: .15rem; font-size: .72rem; font-weight: 600; color: var(--text-3); }
+
+/* ---------------------------------------------------------------- animated layout (.cx-anim, and before capability.js starts) */
+.cx-anim .cx-stage, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-stage {
+  grid-template-areas: "fig ." "fig ctl" "fig beats" "fig cards" "fig .";
+  grid-template-rows: 1fr auto auto auto 1fr; row-gap: 1rem;
+}
+.cx-anim .trackers, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .trackers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+/* the steps share one cell (as tall as the longest; capability.js keeps it that tall as min-height), only the current
+   one shows. Where the browser supports hidden="until-found", the others get it once they have faded out, so find in
+   page reaches them and capability.js turns to that step (beforematch); the step buttons point to each step's text
+   (aria-describedby). Elsewhere the others are only transparent and their links leave the Tab order.
+   will-change: each step is its own layer, so text that re-wrapped while transparent (a late web font) is not
+   reported as a layout shift when it shows */
+.cx-anim .cx-beats, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beats { display: grid; gap: 0; align-self: stretch; }
+.cx-anim .cx-beat, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beat { grid-area: 1 / 1; }
+.cx-anim .cx-beat {
+  opacity: 0; transform: translate3d(0, -6px, 0); pointer-events: none; will-change: opacity, transform;
+  transition: opacity var(--cx-t1) ease-in, transform var(--cx-t1) ease-in;
+}
+.cx-anim .cx-beat[hidden] { display: block !important; } /* site.css hides [hidden]; until-found must stay in the layout */
+.cx-anim .cx-beat.is-on {
+  opacity: 1; transform: none; pointer-events: auto;
+  transition: opacity var(--cx-t2) var(--cx-ease) .14s, transform var(--cx-t3) var(--cx-ease) .14s;
+}
+/* before capability.js starts (a moment, while the page loads): the chart is in its final state and the last step
+   shows; the row of the step buttons is kept free, and on wide screens with a mouse (html.mo-pin, the media query of
+   the pinned mode) so is the pinned run, as tall as capability.js makes it (130vh). Same height before and after */
+.cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beat:not([data-b="4"]) { visibility: hidden; }
+.cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-stage::before { content: ""; grid-area: ctl; height: var(--cx-ctl-h); }
+.cx:where(html.mo-pin :not(.cx-anim):not(.cx-static):not(.cx-off))::after { content: ""; display: block; height: 130vh; }
+
+/* step 1: rings, spokes and axis labels */
+.cx-anim .cx-ring { transform-box: view-box; transform-origin: 250px 214px; transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim .cx-spoke, .cx-anim .cx-hls { stroke-dasharray: 1 1; transition: stroke-dashoffset var(--cx-t4) var(--cx-ease); }
+.cx-anim .cx-ax { transform-box: fill-box; transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim:not(.cx-b1) .cx-ring { opacity: 0; transform: scale(.55); }
+.cx-anim:not(.cx-b1) .cx-spoke { stroke-dashoffset: 1; }
+.cx-anim:not(.cx-b1) .cx-ax { opacity: 0; transform: translate3d(0, 8px, 0); }
+.cx-anim.cx-b1:not(.cx-b2) .cx-ring { transition-delay: calc(var(--k) * 90ms); }
+.cx-anim.cx-b1:not(.cx-b2) .cx-spoke { transition-delay: calc(160ms + var(--k) * 60ms); }
+.cx-anim.cx-b1:not(.cx-b2) .cx-ax { transition-delay: calc(320ms + var(--k) * 60ms); }
+.cx-anim:not(.cx-b3) .cx-ax[data-ax="stairs"], .cx-anim:not(.cx-b3) .cx-ax[data-ax="wrist"] { font-weight: 600; }
+
+/* step 2: the four shapes grow from the centre one after another while their outlines draw; each card lights up with its shape */
+.cx-anim .cx-p { transform-box: view-box; transform-origin: 250px 214px; transition: opacity var(--cx-t2) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim .cx-ps { stroke-dasharray: 1 1; transition: stroke-dashoffset var(--cx-t5) var(--cx-ease), opacity var(--cx-t2); }
+.cx-anim .cx-nm { transition: opacity var(--cx-t3) var(--cx-ease); }
+.cx-anim:not(.cx-b2) .cx-nm { pointer-events: none; } /* names not drawn yet: no hover / tap on them */
+.cx-anim:not(.cx-b2) .cx-p { opacity: 0; transform: scale(.3); }
+.cx-anim:not(.cx-b2) .cx-ps { stroke-dashoffset: 1; }
+.cx-anim:not(.cx-b2) .cx-nm { opacity: 0; }
+.cx-anim.cx-b2:not(.cx-b3) .cx-p, .cx-anim.cx-b2:not(.cx-b3) .cx-ps { transition-delay: calc(80ms + var(--i) * var(--cx-stagger)); }
+.cx-anim.cx-b2:not(.cx-b3) .cx-p { transition-duration: var(--cx-t3), var(--cx-t4); }
+.cx-anim.cx-b2:not(.cx-b3) .cx-nm { transition-delay: calc(520ms + var(--i) * var(--cx-stagger)); }
+.cx .trackers li:nth-child(2) { --cx-i: 1; }
+.cx .trackers li:nth-child(3) { --cx-i: 2; }
+.cx .trackers li:nth-child(4) { --cx-i: 3; }
+html.mo .cx-anim.cx-b2:not(.cx-b3) .trackers li.mo-done { transition-delay: calc(120ms + var(--cx-i, 0) * var(--cx-stagger)); }
+
+/* step 3 (example): Stairs and Wrist light up; the two trackers it needs stay, the other two step back */
+.cx-anim .cx-dot, .cx-anim .cx-bdc, .cx-anim .cx-bdn { transform-box: fill-box; transform-origin: center; }
+.cx-anim .cx-dot { transition: opacity var(--cx-t2) var(--cx-ease), transform var(--cx-t3) var(--cx-pop); }
+.cx-anim:not(.cx-b3) .cx-hls { stroke-dashoffset: 1; }
+.cx-anim:not(.cx-b3) .cx-dot { opacity: 0; transform: scale(.2); }
+.cx-anim.cx-b3:not(.cx-b4) .cx-hls { transition-delay: calc(var(--k) * 140ms); }
+.cx-anim.cx-b3:not(.cx-b4) .cx-dot { transition-delay: calc(420ms + var(--k) * 110ms); }
+.cx-anim.cx-b3:not(.cx-b4) .cx-p:is([data-t="sonic"], [data-t="hero-s"]) { opacity: .2; }
+.cx-anim.cx-b3:not(.cx-b4) .cx-nm:is([data-t="sonic"], [data-t="hero-s"]) { opacity: .35; }
+.cx-anim.cx-b3:not(.cx-b4) .cx-ax:not([data-ax="stairs"]):not([data-ax="wrist"]) { opacity: .45; }
+.cx-anim.cx-b3:not(.cx-b4) .cx-p:is([data-t="scenebot"], [data-t="gac"]) .cx-ps { stroke-width: 2.6; }
+
+/* the strip: the two segments of the example from step 3; which tracker runs each, from step 4 */
+.cx-anim .cx-seg { transition: opacity var(--cx-t3) var(--cx-ease), clip-path var(--cx-t4) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim .cx-hand { transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t3) var(--cx-ease); }
+.cx-anim .cx-who > *, .cx-anim .cx-seg::before { transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim .cx-who::after { transition: opacity var(--cx-t2) var(--cx-ease); }
+.cx-anim.cx-b3:not(.cx-b4) .cx-who::after { opacity: 1; transition-delay: var(--cx-t2); } /* back from step 4: after the name has gone */
+.cx-anim:not(.cx-b3) .cx-seg { opacity: 0; clip-path: inset(0 100% 0 0 round 999px); transform: translate3d(-8px, 0, 0); }
+.cx-anim:not(.cx-b3) .cx-hand { opacity: 0; transform: translate3d(-6px, 0, 0); }
+.cx-anim.cx-b3 .cx-seg { clip-path: inset(0 0 0 0 round 999px); }
+.cx-anim.cx-b3:not(.cx-b4) .cx-seg:first-child { transition-delay: 700ms; }
+.cx-anim.cx-b3:not(.cx-b4) .cx-hand { transition-delay: 1000ms; }
+.cx-anim.cx-b3:not(.cx-b4) .cx-seg:last-of-type { transition-delay: 1150ms; }
+.cx-anim:not(.cx-b4) .cx-who > * { opacity: 0; transform: translate3d(-6px, 0, 0); }
+.cx-anim:not(.cx-b4) .cx-seg::before { opacity: 0; transform: scaleY(0); }
+
+/* step 4 (composing): numbered badges on the two reach points, and the tracker of each segment */
+.cx-anim .cx-badge { transition: opacity var(--cx-t2) var(--cx-ease); }
+.cx-anim .cx-bdc, .cx-anim .cx-bdn { transition: transform var(--cx-t3) var(--cx-pop); }
+.cx-anim:not(.cx-b4) .cx-badge { opacity: 0; }
+.cx-anim:not(.cx-b4) .cx-bdc, .cx-anim:not(.cx-b4) .cx-bdn { transform: scale(0); }
+.cx-anim.cx-b4 .cx-badge, .cx-anim.cx-b4 .cx-bdc, .cx-anim.cx-b4 .cx-bdn { transition-delay: calc(120ms + var(--k) * 520ms); }
+.cx-anim.cx-b4 .cx-seg:first-child .cx-who > *, .cx-anim.cx-b4 .cx-seg:first-child .cx-who::after, .cx-anim.cx-b4 .cx-seg:first-child::before { transition-delay: 300ms; }
+.cx-anim.cx-b4 .cx-seg:last-of-type .cx-who > *, .cx-anim.cx-b4 .cx-seg:last-of-type .cx-who::after, .cx-anim.cx-b4 .cx-seg:last-of-type::before { transition-delay: 820ms; }
+
+/* one tracker isolated (hover, keyboard focus, or a tap that keeps it): the others fade. The step rules act on
+   .cx-p / .cx-nm themselves, the fading on their children, so a shape that a step hides stays hidden */
+.cx-js .cx-pf, .cx-js .cx-nm > *, .cx-js .cx-mk, .cx-js .cx-bd, .cx-js .cx-hl { transition: opacity var(--cx-t2) var(--cx-ease); }
+.cx-js:not(.cx-anim) .cx-ps { transition: opacity var(--cx-t2) var(--cx-ease); }
+.cx.is-iso .cx-p:not(.is-iso) > *, .cx.is-iso .cx-nm:not(.is-iso) > * { opacity: .1; }
+.cx.is-iso .cx-mk, .cx.is-iso .cx-bd, .cx.is-iso .cx-hl { opacity: .22; }
+.cx.is-iso .cx-stage .cx-p.is-iso, .cx.is-iso .cx-stage .cx-nm.is-iso { opacity: 1; transform: none; }
+.cx.is-iso .cx-stage .cx-p.is-iso .cx-ps { stroke-dashoffset: 0; stroke-width: 2.6; }
+.cx.is-iso .cx-stage .cx-p.is-iso .cx-pf { fill-opacity: .26; }
+/* cards: dimmed until their shape is drawn, during the example (SONIC, HERO-S), and while another one is isolated */
+.cx .trackers li.cx-dim { opacity: .6; }
+html.mo .cx .trackers li.mo-in.cx-dim { opacity: .6; }
+
+/* fast changes (a step button, a long scroll, a change of isolation): short, no cascade; .cx-now: at once */
+.cx.cx-quick .cx-stage *, .cx.cx-quick .cx-stage *::after { transition-duration: var(--cx-t2) !important; transition-delay: 0s !important; }
+.cx.cx-quick .cx-beat:not(.is-on) { transition-duration: var(--cx-t1) !important; } /* the old step is gone ... */
+.cx.cx-quick .cx-beat.is-on { transition-delay: var(--cx-t1), var(--cx-t1) !important; }  /* ... before the new one comes */
+.cx.cx-now .cx-stage *, .cx.cx-now .cx-stage *::after { transition: none !important; }
+
+/* pinned while the steps follow the scroll (wide screens with a mouse): the run is the ::after, not padding,
+   because a sticky box only travels inside its parent's content box */
+.cx-scroll::after { content: ""; display: block; height: var(--cx-run, 130vh); }
+.cx-scroll > .cx-stage { position: sticky; top: var(--cx-top, 64px); }
+/* two columns, animated: the chart never makes the stage taller than the screen */
+@media (min-width: 960px) { .cx-anim .cx-chart, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-chart { max-width: calc((100vh - 15rem) * 500 / 414); margin-inline: auto; } }
+/* narrow desktops: the four labelled step buttons in one row on the right, the strip in one row on the left */
+@media (min-width: 960px) and (max-width: 1080px) {
+  .cx-chips { gap: .3rem; }
+  .cx-chip { gap: .35rem; padding: .3rem .5rem .3rem .3rem; font-size: .75rem; }
+  .cx-anim .cx-bx, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-bx { font-size: .94rem; line-height: 1.55; }
+  .cx-anim .cx-stage, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-stage { row-gap: .8rem; }
+  /* playing by itself (a short window): numbers only, so the pause button fits on the same row (one row of buttons
+     in both modes, as tall as the labelled ones, so the stage is as tall in both and the choice between them is stable) */
+  .cx-auto .cx-chip { padding: .25rem; gap: 0; }
+  .cx-auto .cx-chip > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cx-auto .cx-chip > span { width: 1.55rem; height: 1.55rem; font-size: .76rem; }
+  .cx-strip { flex-wrap: nowrap; font-size: .8rem; gap: .4rem; }
+  .cx-seg { padding: .32rem .6rem .32rem .36rem; }
+}
+/* narrow or short desktops draw the chart smaller: larger type inside it */
+@media (min-width: 960px) and (max-width: 1100px), (min-width: 960px) and (max-height: 700px) {
+  .cx-ax { font-size: 15.5px; }
+  .cx-nt { font-size: 14.5px; }
+}
+
+/* ---------------------------------------------------------------- narrower screens: one column */
+@media (max-width: 959px) {
+  .cx-stage, .cx-anim .cx-stage, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 1.1rem; }
+  .cx-stage { grid-template-areas: "fig" "beats" "cards"; }
+  /* animated: the step text, right under it the step buttons, right under them the chart. The text cell is as tall
+     as the longest step; a shorter step sits at its bottom, on the buttons, so the spare room is above the text
+     (under the section's lead-in) and the buttons never move. capability.js puts the buttons after the text in the
+     page order too */
+  .cx-anim .cx-stage, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-stage { grid-template-areas: "beats" "ctl" "fig" "cards"; }
+  .cx-chart, .cx-anim .cx-chart { max-width: 34rem; margin-inline: auto; }
+  .cx .trackers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-beats { gap: .95rem; }
+  .cx-anim .cx-beat, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beat { align-self: end; }
+}
+@media (max-width: 600px) {
+  .cx { margin: 0 0 2rem; --cx-ctl-h: 2.5rem; }
+  .cx-ax { font-size: 19px; }
+  .cx-nt { font-size: 17px; }
+  .cx-bdc { r: 13px; }
+  .cx-bdn { font-size: 15px; }
+  .cx-bn { width: 1.35rem; height: 1.35rem; font-size: .7rem; }
+  .cx-bx { margin-left: 0; font-size: .94rem; }
+  /* the strip in one row of two cells: number | segment over its tracker */
+  .cx-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .3rem; font-size: .8rem; }
+  .cx-seg { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .12rem .45rem; padding: .42rem .55rem .42rem .5rem; border-radius: 12px; }
+  .cx-seg .cx-n { grid-row: span 2; }
+  .cx-who { border-left: 0; padding-left: 0; font-size: .76rem; }
+  .cx-who::after { left: 0; right: 0; }
+  .cx-hand svg { width: 1.1rem; }
+  .cx-anim.cx-b3 .cx-seg { clip-path: inset(0 0 0 0 round 12px); }
+  .cx-anim:not(.cx-b3) .cx-seg { clip-path: inset(0 100% 0 0 round 12px); }
+  .cx-note { font-size: .74rem; }
+  .cx-chip { min-height: 2.5rem; padding: .3rem .7rem .3rem .34rem; font-size: .76rem; }
+  .cx-play { width: 2.5rem; height: 2.5rem; }
+  .cx-tip { padding: .45rem .65rem .5rem; font-size: .76rem; }
+  .cx-tip b { font-size: .82rem; }
+  .cx .trackers { gap: .55rem; }
+}
+@media (max-width: 560px) {
+  /* numbers only on the step buttons (four labelled ones and the replay button need about 510 px); the current step's
+     title is right below */
+  .cx-chip { padding: .3rem; gap: 0; }
+  .cx-chip > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cx-chip > span { width: 1.65rem; height: 1.65rem; font-size: .76rem; }
+}
+@media (max-width: 380px) {
+  .cx-nt { font-size: 18px; }
+}
+@media (max-width: 360px) {
+  .cx .trackers { grid-template-columns: 1fr; }
+}
+
+/* ---------------------------------------------------------------- print: the final state, nothing pinned */
+@media print {
+  .cx-ctl, .cx-tip, .cx-hit { display: none !important; }
+  .cx-scroll::after, .cx::after, .cx-stage::before { display: none !important; }
+  .cx-scroll > .cx-stage { position: static !important; }
+  .cx-anim .cx-stage *, .cx-anim .cx-stage *::after { opacity: 1 !important; transform: none !important; clip-path: none !important; stroke-dashoffset: 0 !important; visibility: visible !important; }
+  .cx-anim .cx-beats, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beats { display: grid !important; gap: 1rem !important; }
+  .cx-anim .cx-beat, .cx:where(html.mo :not(.cx-anim):not(.cx-static):not(.cx-off)) .cx-beat { grid-area: auto !important; content-visibility: visible !important; visibility: visible !important; }
+  .cx .cx-who::after { display: none !important; }
+  .cx-anim .cx-beats { min-height: 0 !important; }
+}
+
+/* main session 12-09: MATCHA outline (step 4, "Composing"): the per-axis maximum of the four shapes, drawn in ink above them,
+   with a direct label. Final state everywhere; when animated it fuses in after the step's badges and strip names */
+.cx-mxf { fill: #1d1d1f; fill-opacity: .06; }
+.cx-mxs { fill: none; stroke: #1d1d1f; stroke-width: 2.6; stroke-linejoin: round; }
+.cx-mt { fill: #1d1d1f; font-weight: 800; letter-spacing: .03em; }
+/* the outline passes close to the tracker names on phones: a halo in the section colour keeps them whole */
+.cx-nm .cx-nt, .cx-mt { paint-order: stroke fill; stroke: #f5f5f7; stroke-width: 4px; stroke-linejoin: round; }
+.cx-js .cx-mx { transition: opacity var(--cx-t2) var(--cx-ease); }
+.cx.is-iso .cx-mx { opacity: .16; }
+.cx-anim .cx-mxf { transform-box: view-box; transform-origin: 250px 214px; transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t5) var(--cx-ease); }
+.cx-anim .cx-mxs { stroke-dasharray: 1 1; transition: stroke-dashoffset 1.5s cubic-bezier(.65, 0, .35, 1); }
+.cx-anim .cx-mt { transform-box: fill-box; transition: opacity var(--cx-t3) var(--cx-ease), transform var(--cx-t4) var(--cx-ease); }
+.cx-anim:not(.cx-b4) .cx-mxf { opacity: 0; transform: scale(.3); }
+.cx-anim:not(.cx-b4) .cx-mxs { stroke-dashoffset: 1; }
+.cx-anim:not(.cx-b4) .cx-mt { opacity: 0; transform: translate3d(0, 6px, 0); }
+.cx-anim.cx-b4 .cx-mxf { transition-delay: 1.25s; }
+.cx-anim.cx-b4 .cx-mxs { transition-delay: 1.45s; }
+.cx-anim.cx-b4 .cx-mt { transition-delay: 2.6s; }

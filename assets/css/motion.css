@@ -1,0 +1,539 @@
+/* ==========================================================================
+   Motion layer (loaded after site.css; behaviour in assets/js/motion-boot.js and assets/js/motion.js).
+
+   Every state that starts hidden is gated behind html.mo, which motion-boot.js sets in <head> only when
+   JavaScript runs, IntersectionObserver exists and reduced motion is not requested; it is removed again if
+   motion.js does not report in. Without JavaScript the page is the plain site.css page.
+   Animated properties: transform, opacity, clip-path (and one stroke-dashoffset per frame for the ring).
+
+   Classes on <html>:  mo-js  mo  mo-fx  mo-pin  mo-intro  (motion-boot.js)  ·  mo-nav-on  mo-ready  (motion.js)
+   ========================================================================== */
+
+:root {
+  /* one easing vocabulary */
+  --mo-ease: cubic-bezier(.16, 1, .3, 1);        /* every entrance: fast start, long soft landing */
+  --mo-ease-io: cubic-bezier(.65, 0, .35, 1);    /* state changes that go both ways */
+  --mo-ease-pop: cubic-bezier(.34, 1.56, .64, 1); /* small overshoot: dots and nodes only */
+  /* one timing scale (motion.js uses the same numbers: 60 ms stagger, at most 600 ms per batch) */
+  --mo-t1: .18s;  /* hover, focus */
+  --mo-t2: .36s;  /* navigation, captions switching, quick reveals after a jump */
+  --mo-t3: .6s;   /* fades */
+  --mo-t4: .9s;   /* moves: rise, wipe */
+  --mo-t5: 1.2s;  /* large: hero opening, figure settle */
+  --mo-nav-h: 52px;
+  --mo-weight: #c99a2e;     /* weight bars, as in the overview figure */
+  --mo-sand: #fbe9c2;       /* reference segments, as in the overview figure */
+  --mo-sand-line: #d6ad5a;
+  --mo-sand-ink: #5c410b;
+  --mo-red: #c8473b;        /* push and lag in the explainer */
+}
+
+/* --------------------------------------------------------------------------
+   Top navigation (built by motion.js from the section rail)
+   -------------------------------------------------------------------------- */
+.mo-nav {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--mo-nav-h); z-index: 1300;
+  color: var(--on-ink); font-size: .8rem; line-height: 1.2;
+  opacity: 0; transform: translate3d(0, -100%, 0); pointer-events: none;
+  transition: transform var(--mo-t3) var(--mo-ease), opacity var(--mo-t2) ease, color var(--mo-t2);
+}
+/* hidden over the first screen; shown once the reader scrolls, and whenever it holds keyboard focus */
+.mo-nav.is-shown, .mo-nav:focus-within, .mo-nav.is-open { opacity: 1; transform: none; pointer-events: auto; }
+.mo-nav-bg {
+  position: absolute; inset: 0; pointer-events: none;
+  background: rgba(11, 17, 20, .8); border-bottom: 1px solid rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  transition: background-color var(--mo-t2), border-color var(--mo-t2);
+}
+.mo-nav[data-theme="light"] { color: var(--text); }
+.mo-nav[data-theme="light"] .mo-nav-bg { background: rgba(255, 255, 255, .84); border-bottom-color: rgba(20, 40, 48, .1); }
+.mo-nav-in {
+  position: relative; height: 100%; width: min(var(--wrap), calc(100% - 3rem)); margin-inline: auto;
+  display: flex; align-items: center; gap: 1rem;
+}
+.mo-brand {
+  display: inline-flex; align-items: center; gap: .55rem; flex: none;
+  font-family: var(--serif); font-weight: 650; font-size: 1.16rem; letter-spacing: .015em; line-height: 1; text-decoration: none;
+}
+/* four dots in the trackers' colours, in the paper's order (SONIC, HERO-S, GAC, SceneBot) */
+.mo-logo { display: inline-grid; grid-template-columns: repeat(2, 6px); gap: 2px; }
+.mo-logo i { width: 6px; height: 6px; border-radius: 50%; transition: transform var(--mo-t2) var(--mo-ease-pop); }
+.mo-logo i:nth-child(1) { background: var(--sonic); }
+.mo-logo i:nth-child(2) { background: var(--hero-s); transition-delay: .03s; }
+.mo-logo i:nth-child(3) { background: var(--gac); transition-delay: .06s; }
+.mo-logo i:nth-child(4) { background: var(--scenebot); transition-delay: .09s; }
+.mo-nav[data-theme="dark"] .mo-logo i { box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+.mo-brand:hover .mo-logo i, .mo-brand:focus-visible .mo-logo i { transform: scale(1.18); }
+
+.mo-links { position: relative; margin-left: auto; display: flex; align-items: center; gap: .1rem; }
+.mo-links a {
+  position: relative; display: inline-flex; align-items: baseline; gap: .42em;
+  padding: .55rem .68rem; border-radius: 8px; text-decoration: none; white-space: nowrap;
+  font-weight: 600; letter-spacing: .01em; opacity: .7; transition: opacity var(--mo-t1), background-color var(--mo-t1);
+}
+.mo-links a:hover, .mo-links a.is-active { opacity: 1; }
+.mo-n { font-size: .68rem; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; color: var(--accent-light); }
+.mo-nav[data-theme="light"] .mo-n { color: var(--accent); }
+.mo-ind { /* sliding indicator under the current section: a 100 px bar moved and scaled with transform only */
+  position: absolute; left: 0; bottom: .3rem; width: 100px; height: 2px; border-radius: 2px;
+  background: currentColor; transform-origin: 0 50%; transform: translate3d(0, 0, 0) scaleX(0); opacity: 0;
+  transition: transform var(--mo-t3) var(--mo-ease), opacity var(--mo-t2); pointer-events: none;
+}
+.mo-nav :focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+.mo-nav[data-theme="light"] :focus-visible { outline-color: var(--accent); }
+
+/* narrower screens: current section label + menu button */
+.mo-now, .mo-menu { display: none; }
+.mo-now { flex: 1 1 auto; justify-content: flex-end; align-items: baseline; gap: .45em; min-width: 0; overflow: hidden; font-weight: 600; white-space: nowrap; opacity: .9; }
+.mo-now:empty { visibility: hidden; }
+.mo-now .mo-n { flex: none; }
+.mo-now-t { overflow: hidden; text-overflow: ellipsis; }
+.mo-menu {
+  flex: none; width: 38px; height: 38px; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .28); background: transparent; color: inherit;
+}
+.mo-nav[data-theme="light"] .mo-menu { border-color: rgba(20, 40, 48, .2); }
+.mo-menu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.mo-menu .x { display: none; }
+.mo-nav.is-open .mo-menu .bars { display: none; }
+.mo-nav.is-open .mo-menu .x { display: inline; }
+@media (max-width: 1099px) {
+  .mo-now { display: inline-flex; }
+  .mo-menu { display: grid; }
+  .mo-links {
+    display: none; position: absolute; top: calc(100% + .35rem); right: 0; z-index: 2;
+    flex-direction: column; align-items: stretch; gap: .1rem; min-width: 15.5rem; padding: .45rem;
+    border-radius: 14px; background: #0e1619; color: var(--on-ink); /* opaque: any see-through shows the text behind */
+    border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 20px 50px rgba(0, 0, 0, .35);
+  }
+  .mo-nav.is-open .mo-links { display: flex; animation: mo-pop var(--mo-t2) var(--mo-ease) both; }
+  .mo-nav .mo-links .mo-n { color: var(--accent-light); }
+  .mo-links a { opacity: .86; padding: .72rem .8rem; font-size: .9rem; }
+  .mo-links a.is-active { background: rgba(255, 255, 255, .09); opacity: 1; }
+  .mo-nav .mo-links :focus-visible { outline-color: var(--accent-light); }
+  .mo-ind { display: none; }
+}
+@keyframes mo-pop { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 759px) {
+  .mo-nav-in { width: calc(100% - 2rem); gap: .7rem; }
+  .mo-brand { font-size: 1.08rem; }
+  .mo-links { right: -.25rem; }
+}
+
+/* the rail of dots is replaced by the top navigation (site.js keeps updating it, unseen) */
+html.mo-nav-on .rail { display: none !important; }
+html.mo-nav-on { scroll-padding-top: calc(var(--mo-nav-h) + .5rem); }
+/* sections that receive focus after an in-page jump: the heading is the cue, not a ring round the section */
+[data-mo-tabindex]:focus { outline: none; }
+/* the carousels take keyboard focus (arrow keys scroll them) but site.css gives them no ring */
+.carousel:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 4px; }
+
+/* reading progress: the existing bar, thinner, scaled instead of resized */
+html.mo-nav-on .read-progress {
+  width: 100% !important; height: 2px; z-index: 1400; transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--accent), var(--accent-light));
+  box-shadow: 0 0 10px rgba(141, 182, 236, .55);
+}
+/* back to top: a ring that fills with reading progress */
+html.mo-js .to-top svg.mo-ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); transform: rotate(-90deg); pointer-events: none; }
+.mo-ring circle { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: .85; }
+
+/* --------------------------------------------------------------------------
+   Hero: opening, glow, pinned hand-over to the real-robot band
+   -------------------------------------------------------------------------- */
+html.mo .stage-title { animation: none; } /* replaced by the reveals below */
+
+/* opening (fresh visit at the top, mouse screens): the clip is visible from the first frame and opens
+   from a wide-screen band to the full 16:9 picture while it settles from a slight zoom */
+@media (hover: hover) and (pointer: fine) {
+  html.mo-intro .hero-clip video { animation: mo-open var(--mo-t5) var(--mo-ease) backwards; }
+}
+@keyframes mo-open {
+  from { clip-path: inset(12.5% 0 12.5% 0); transform: scale(1.045); }
+  to { clip-path: inset(0 0 0 0); transform: none; }
+}
+
+/* glow behind the hero clip: its poster frame, blurred (painted once) */
+html.mo-fx .hero { position: relative; isolation: isolate; }
+.mo-glow {
+  position: absolute; left: 4%; right: 4%; top: 5%; bottom: 9%; z-index: -1; pointer-events: none;
+  background: center / cover no-repeat; filter: blur(64px) saturate(1.5); opacity: .4;
+  transform: translate3d(0, 0, 0) scale(1.03);
+}
+html.mo-intro .mo-glow { animation: mo-fade var(--mo-t5) ease .3s backwards; }
+@keyframes mo-fade { from { opacity: 0; } }
+
+/* pinned hand-over: .mo-scene wraps the hero; the hero sticks once its bottom reaches the bottom of the
+   screen, and <main> (pulled up by the same amount the scene is lengthened) slides over it.
+   The extra length must be content (::after), not padding: a sticky box only travels inside its parent's
+   content box. */
+html.mo-pin .mo-scene { background: #04080a; } /* seen around the hero while it recedes */
+html.mo-pin .mo-scene::after { content: ""; display: block; height: var(--mo-run, 0px); }
+html.mo-pin .mo-scene > .stage { position: sticky; top: var(--mo-stage-top, 0px); will-change: transform; }
+html.mo-pin .mo-scene + main { position: relative; z-index: 2; margin-top: calc(-1 * var(--mo-run, 0px)); }
+html.mo-pin .mo-scene + main > .worlds:first-child {
+  border-radius: 34px 34px 0 0; border-top-color: rgba(141, 182, 236, .2);
+  box-shadow: 0 -34px 90px rgba(0, 0, 0, .6);
+}
+.mo-veil { position: absolute; inset: 0; z-index: 5; background: #04080a; opacity: 0; pointer-events: none; }
+
+/* --------------------------------------------------------------------------
+   Chapter transitions: a band dims while the next one slides over it
+   -------------------------------------------------------------------------- */
+html.mo .worlds {
+  isolation: isolate;
+  background: radial-gradient(110% 55% at 50% 0%, rgba(31, 95, 174, .17), rgba(31, 95, 174, 0) 62%), var(--ink);
+}
+html.mo .section { position: relative; isolation: isolate; }
+.mo-shade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 110vh; z-index: 4; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, rgba(4, 8, 10, 0), rgba(4, 8, 10, .9) 72%);
+}
+.section > .mo-shade { background: linear-gradient(180deg, rgba(12, 22, 30, 0), rgba(12, 22, 30, .5) 85%); }
+/* on phones a band dimming under the reader's thumb reads as grey fog or a disabled row: no dimming there */
+@media (max-width: 759px) { .mo-shade { display: none; } }
+/* the dark BibTeX band becomes a sheet like the light one that covers the real-robot band (height unchanged) */
+html.mo .section:has(+ .bibtex) { padding-bottom: calc(clamp(3rem, 7vh, 5.5rem) + 32px); }
+html.mo .bibtex {
+  position: relative; z-index: 1; margin-top: -32px; border-radius: 32px 32px 0 0;
+  border-top-color: rgba(141, 182, 236, .16); box-shadow: 0 -10px 30px rgba(4, 8, 10, .12);
+  background: radial-gradient(90% 70% at 50% 0%, rgba(31, 95, 174, .16), rgba(31, 95, 174, 0) 65%), var(--ink);
+}
+@media (max-width: 600px) { html.mo .bibtex { border-radius: 24px 24px 0 0; } }
+
+/* --------------------------------------------------------------------------
+   Reveals (motion.js adds .mo-go / .mo-in when an element comes into view, .mo-done when it has settled)
+   -------------------------------------------------------------------------- */
+/* headings: words rise line by line out of a mask; the text nodes are put back afterwards */
+html.mo :is(.paper-title, .h-display, .sec-head h2, .subhead, .bibtex h2) { transition: opacity var(--mo-t3) var(--mo-ease); }
+html.mo :is(.paper-title, .h-display, .sec-head h2, .subhead, .bibtex h2):not(.mo-go) { opacity: 0; }
+.mo-w { display: inline-block; clip-path: inset(-.3em -.25em -.34em -.25em); }
+.mo-wi {
+  display: inline-block; transform: translate3d(0, 110%, 0); opacity: 0;
+  transition: transform var(--mo-t4) var(--mo-ease), opacity var(--mo-t3) var(--mo-ease); transition-delay: var(--d, 0ms);
+}
+.mo-in .mo-wi { transform: none; opacity: 1; }
+
+/* text: a short rise and fade (line breaks and wording untouched) */
+html.mo :is(.tldr, .lede, .sec-text, .src-intro, .hero-cap, .authors, .actions, .eyebrow, .cap, .table-note, .note, .src-title, .car-nav, .bibtex pre, .fig figcaption) {
+  transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease);
+  transition-delay: var(--mo-d, 0ms);
+}
+html.mo :is(.tldr, .lede, .sec-text, .src-intro):not(.mo-in) { opacity: 0; transform: translate3d(0, 12px, 0); }
+html.mo :is(.hero-cap, .authors, .actions, .cap, .table-note, .note, .src-title, .car-nav, .bibtex pre, .fig figcaption):not(.mo-in) { opacity: 0; transform: translate3d(0, 14px, 0); }
+html.mo .eyebrow:not(.mo-in) { opacity: 0; transform: translate3d(-12px, 0, 0); }
+
+/* video tiles: wipe up from a mask and settle; a small lift under the pointer or keyboard focus */
+html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .values-anim > .clip, .clip-hand) {
+  transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease), clip-path var(--mo-t4) var(--mo-ease), box-shadow var(--mo-t2) var(--mo-ease);
+  transition-delay: var(--mo-d, 0ms);
+}
+html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .values-anim > .clip, .clip-hand):not(.mo-in) {
+  opacity: 0; transform: translate3d(0, 36px, 0) scale(.97); clip-path: inset(14% -40px -60px -40px);
+}
+html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .values-anim > .clip, .clip-hand).mo-in { transform: translate3d(0, 0, 0); }
+html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .values-anim > .clip, .clip-hand).mo-in:not(.mo-done) { clip-path: inset(-40px -40px -60px -40px); }
+/* a carousel scrolls sideways only: tiles and captions that start lower must not give it vertical scroll room
+   (a vertical swipe or wheel step on it would scroll it instead of the page) */
+html.mo .carousel { overflow-y: hidden; }
+html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .clip-hand).mo-done {
+  transition: transform var(--mo-t2) var(--mo-ease), box-shadow var(--mo-t2) var(--mo-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  html.mo :is(.compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .clip-hand).mo-done:is(:hover, :has(.clip-toggle:focus-visible)) {
+    transform: translate3d(0, -4px, 0); box-shadow: 0 18px 44px rgba(6, 14, 18, .3);
+  }
+}
+
+/* figures: the frame opens downwards while the image settles from a slight zoom (ends uncropped) */
+html.mo .fig > a { transition: clip-path var(--mo-t5) var(--mo-ease), opacity var(--mo-t3) var(--mo-ease), border-color .2s; transition-delay: var(--mo-d, 0ms); }
+html.mo .fig > a img { transition: transform var(--mo-t5) var(--mo-ease); transition-delay: var(--mo-d, 0ms); }
+html.mo .fig > a:not(.mo-in) { opacity: 0; clip-path: inset(0 0 100% 0 round var(--r)); }
+html.mo .fig > a:not(.mo-in) img { transform: scale(1.06); }
+html.mo .fig > a.mo-in:not(.mo-done) { clip-path: inset(0 0 0 0 round var(--r)); }
+
+/* tracker cards: rise one after another; the dot pops and a line in the tracker's colour draws along the top */
+html.mo .trackers li { position: relative; transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease); transition-delay: var(--mo-d, 0ms); }
+html.mo .trackers li:not(.mo-in) { opacity: 0; transform: translate3d(0, 24px, 0); }
+html.mo .trackers li::after {
+  content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 2px; border-radius: 2px;
+  background: var(--c); transform: scaleX(0); transform-origin: 0 50%;
+  transition: transform var(--mo-t4) var(--mo-ease) calc(var(--mo-d, 0ms) + 200ms);
+}
+html.mo .trackers li.mo-in::after { transform: scaleX(1); }
+html.mo .trackers li .dot { transition: transform var(--mo-t3) var(--mo-ease-pop) calc(var(--mo-d, 0ms) + 150ms); }
+html.mo .trackers li:not(.mo-in) .dot { transform: scale(0); }
+
+/* tables: rows come in one after another from the left (never below the box, so no scrollbar flashes);
+   then MATCHA's row gets an accent bar at its left edge */
+html.mo .table-wrap tr { transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease); transition-delay: calc(var(--mo-d, 0ms) + var(--mo-r, 0) * 35ms); }
+html.mo .table-wrap:not(.mo-in) tr { opacity: 0; transform: translate3d(-10px, 0, 0); }
+html.mo-js .result-table tr.ours th { position: relative; }
+html.mo-js .result-table tr.ours th::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); transform-origin: 50% 100%;
+}
+html.mo .table-wrap .result-table tr.ours th::before { transition: transform var(--mo-t4) var(--mo-ease) calc(var(--mo-d, 0ms) + var(--mo-r, 0) * 35ms + 350ms); }
+html.mo .table-wrap:not(.mo-in) .result-table tr.ours th::before { transform: scaleY(0); }
+
+/* shown at once (already passed, reduced motion switched on) or quickly (target of an in-page jump) */
+html.mo .mo-now-shown, html.mo .mo-now-shown *, html.mo .mo-now-shown::after, html.mo .mo-now-shown *::before { transition: none !important; }
+html.mo .mo-quick, html.mo .mo-quick *, html.mo .mo-quick::after { transition-duration: var(--mo-t2) !important; transition-delay: 0s !important; }
+
+/* --------------------------------------------------------------------------
+   Method: flow line beside System 2 -> System 1 -> System 0
+   -------------------------------------------------------------------------- */
+.mo-flow {
+  --gut: 3rem; --gap: 1.95rem; --sx: 1.55rem; --ny: 1.42rem;
+  position: relative; max-width: calc(860px + var(--gut)); padding: 0 0 2.3rem var(--gut); margin: 0 0 .6rem;
+}
+.mo-flow .systems { gap: var(--gap); margin: 0; max-width: none; }
+.mo-sys { position: relative; }
+.mo-sys-art { position: absolute; left: calc(-1 * var(--gut)); top: 0; bottom: 0; width: var(--gut); pointer-events: none; }
+.mo-sys-w { --nc: var(--mo-weight); }
+.mo-sys-m { --nc: var(--accent); }
+.mo-sys-t { --nc: #8795a3; } /* neutral: the line under all four trackers is no tracker's colour */
+.mo-node {
+  position: absolute; z-index: 2; left: calc(var(--sx) - 8px); top: calc(var(--ny) - 8px); width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; border: 3.5px solid var(--nc); box-shadow: 0 0 0 4px rgba(31, 95, 174, .08);
+}
+.mo-sys-t .mo-node { border: 0; background: conic-gradient(var(--sonic) 0 25%, var(--hero-s) 0 50%, var(--gac) 0 75%, var(--scenebot) 0); } /* the four trackers */
+.mo-sys-t .mo-node::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #fff; }
+.mo-link {
+  position: absolute; z-index: 1; left: calc(var(--sx) - 1px); top: var(--ny); width: 2px; height: calc(100% + var(--gap));
+  overflow: hidden; border-radius: 2px; transform-origin: 50% 0;
+  background: linear-gradient(var(--nc), rgba(31, 95, 174, .45));
+}
+.mo-sys:last-child .mo-link { height: calc(100% - var(--ny) + var(--gap) * .62); background: linear-gradient(var(--nc), rgba(135, 149, 163, .2)); }
+.mo-link b {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: translateY(-100%);
+  background: linear-gradient(to bottom, transparent calc(100% - 34px), #fff calc(100% - 12px), var(--accent) 100%);
+}
+.mo-out {
+  position: absolute; z-index: 3; left: calc(var(--sx) - .72rem); top: calc(100% + var(--gap) / 2); transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
+  padding: .26rem .66rem .26rem .3rem; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+  font: 600 .74rem/1.2 var(--sans); letter-spacing: .01em; color: var(--text-2);
+  box-shadow: 0 2px 8px rgba(20, 40, 48, .06);
+}
+.mo-out svg { width: .9rem; height: .9rem; padding: .12rem; border-radius: 50%; background: var(--accent-pale); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mo-loop {
+  position: absolute; left: .35rem; width: calc(var(--sx) - .35rem - 8px); z-index: 0; pointer-events: none;
+  border: 1.5px dashed rgba(31, 95, 174, .42); border-right: 0; border-radius: 12px 0 0 12px;
+}
+.mo-loop > i { position: absolute; left: -1.75px; top: 0; bottom: 0; width: 2px; overflow: hidden; }
+.mo-loop > i b { position: absolute; inset: 0; transform: translateY(100%); background: linear-gradient(to top, transparent calc(100% - 30px), var(--accent) 100%); }
+.mo-loop-lbl {
+  position: absolute; left: -.5rem; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); transform-origin: 50% 50%;
+  white-space: nowrap; padding: .1rem .45rem; border-radius: 999px; background: var(--paper-2);
+  font: 700 .62rem/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+}
+/* entrance, then a few pulses along the links (three rounds, then still) */
+html.mo .mo-flow .mo-sys { opacity: 0; transform: translate3d(-14px, 0, 0); transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease); transition-delay: calc(var(--mo-i) * .14s); }
+html.mo .mo-flow .mo-node { transform: scale(0); transition: transform var(--mo-t3) var(--mo-ease-pop); transition-delay: calc(var(--mo-i) * .14s + .1s); }
+html.mo .mo-flow .mo-link { transform: scaleY(0); transition: transform var(--mo-t4) var(--mo-ease); transition-delay: calc(var(--mo-i) * .14s + .25s); }
+html.mo .mo-flow .mo-out { opacity: 0; transition: opacity var(--mo-t3) var(--mo-ease); transition-delay: calc(var(--mo-i) * .14s + .45s); }
+html.mo .mo-flow .mo-loop { opacity: 0; transition: opacity var(--mo-t4) var(--mo-ease) .9s; }
+html.mo .mo-flow.mo-in .mo-sys, html.mo .mo-flow.mo-in .mo-node, html.mo .mo-flow.mo-in .mo-link { opacity: 1; transform: none; }
+html.mo .mo-flow.mo-in .mo-out, html.mo .mo-flow.mo-in .mo-loop { opacity: 1; }
+html.mo .mo-flow.mo-in:not(.mo-now-shown) .mo-link b { animation: mo-down 2.4s var(--mo-ease-io) 3 both; animation-delay: calc(1s + var(--mo-i) * .8s); }
+html.mo .mo-flow.mo-in:not(.mo-now-shown) .mo-loop > i b { animation: mo-up 2.4s var(--mo-ease-io) 3.4s 3 both; }
+@keyframes mo-down { from { transform: translateY(-100%); } 70%, to { transform: translateY(calc(0% + 36px)); } }
+@keyframes mo-up { from { transform: translateY(100%); } 70%, to { transform: translateY(calc(0% - 32px)); } }
+@media (max-width: 600px) {
+  .mo-flow { --gut: 2.35rem; --sx: 1.25rem; --gap: 2.05rem; --ny: 1.3rem; }
+  .mo-out { font-size: .7rem; }
+  .mo-loop { left: .2rem; width: calc(var(--sx) - .2rem - 8px); }
+  .mo-loop-lbl { left: -.3rem; font-size: .56rem; }
+}
+
+/* --------------------------------------------------------------------------
+   Method: explainer card "How MATCHA decides" (one logged episode and its rollout, built by motion.js)
+   -------------------------------------------------------------------------- */
+.mo-ex { position: relative; margin: 2.2rem 0 2.6rem; }
+.mo-ex-card {
+  position: relative; overflow: hidden; border-radius: var(--r-lg); border: 1px solid var(--line);
+  padding: clamp(1rem, 1.8vw, 1.55rem) clamp(1rem, 2vw, 1.7rem) clamp(.9rem, 1.4vw, 1.2rem);
+  background:
+    radial-gradient(90% 70% at 100% 0%, rgba(37, 145, 196, .07), transparent 60%),
+    radial-gradient(70% 60% at 0% 100%, rgba(128, 70, 153, .05), transparent 62%),
+    #fff;
+  box-shadow: 0 40px 80px -44px rgba(16, 38, 62, .35), 0 2px 8px rgba(16, 38, 62, .05);
+}
+html.mo .mo-ex-card { transition: opacity var(--mo-t3) var(--mo-ease), transform var(--mo-t4) var(--mo-ease); transition-delay: var(--mo-d, 0ms); }
+html.mo .mo-ex-card:not(.mo-in) { opacity: 0; transform: translate3d(0, 24px, 0) scale(.985); }
+
+.mo-ex-top { display: flex; justify-content: space-between; align-items: center; gap: .4rem 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.mo-ex-kicker { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; margin: 0; }
+.mo-ex-eyebrow { font-size: .74rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.mo-ex-clock { display: flex; gap: .35rem 1.1rem; margin: 0; font-size: .78rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.mo-ex-clock b { display: inline-block; min-width: 2.2em; text-align: right; font-weight: 700; color: var(--text); }
+
+/* the card is one grid. Narrow screens stack: tile, read-outs, caption, diagram, legend, step buttons, progress.
+   From 1000 px the caption and the step buttons sit beside the rollout tile, the read-outs above it. The tile keeps its
+   box from the start (aspect-ratio); labels are never on it */
+.mo-ex-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "clock" "caps" "stage" "bottom" "chips" "prog"; }
+.mo-ex-card.has-tile { grid-template-areas: "top" "tile" "clock" "caps" "stage" "bottom" "chips" "prog"; }
+.mo-ex-top { grid-area: top; }
+.mo-ex-clock { grid-area: clock; margin-bottom: .55rem; }
+.mo-ex-tile {
+  grid-area: tile; align-self: start; position: relative; width: 100%; max-width: 480px; aspect-ratio: var(--mo-ex-ar, 16 / 9);
+  margin-bottom: .6rem; border-radius: 14px; overflow: hidden; background: #ececf0; transform: translateZ(0);
+}
+.mo-ex-tile > video, .mo-ex-tile > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.mo-ex-caps { grid-area: caps; margin-bottom: .9rem; }
+.mo-ex-stage { grid-area: stage; }
+.mo-ex-bottom { grid-area: bottom; }
+.mo-ex-chips { grid-area: chips; justify-self: start; margin-top: .8rem; }
+.mo-ex-prog { grid-area: prog; }
+@media (min-width: 760px) and (max-width: 999px) {
+  /* tablets: the tile beside the caption, the step buttons under the diagram */
+  .mo-ex-card.has-tile {
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 40%, 360px); grid-template-areas: "top clock" "caps tile" "stage stage" "bottom bottom" "chips chips" "prog prog";
+    column-gap: 24px;
+  }
+  .has-tile .mo-ex-clock { justify-self: end; align-self: center; margin: 0 0 .6rem; }
+  .has-tile .mo-ex-tile { max-width: none; margin-bottom: 1.1rem; }
+  .has-tile .mo-ex-cap { grid-template-columns: 1fr; gap: .45rem; }
+}
+@media (min-width: 1000px) {
+  .mo-ex-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top clock" "caps caps" "chips chips" "stage stage" "bottom bottom" "prog prog"; }
+  .mo-ex-card.has-tile {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 36%, 432px); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "top clock" "caps tile" "chips tile" "stage stage" "bottom bottom" "prog prog"; column-gap: clamp(24px, 3vw, 40px);
+  }
+  .mo-ex-clock { justify-self: end; align-self: center; margin: 0 0 .6rem; }
+  .mo-ex-caps { margin-bottom: .8rem; }
+  .mo-ex-chips { align-self: end; margin: 0 0 1.1rem; }
+  .has-tile .mo-ex-tile { max-width: none; margin-bottom: 1.1rem; }
+  .has-tile .mo-ex-cap { grid-template-columns: 1fr; gap: .55rem; }
+  /* beside the tile the caption is the card's headline */
+  .mo-ex-card.has-tile .mo-ex-ttl { font-size: clamp(20px, 1.75vw, 25px); }
+  .mo-ex-card.has-tile .mo-ex-txt { font-size: clamp(15px, 1.2vw, 17px); line-height: 1.5; }
+}
+
+/* captions: stacked in one grid cell, so the block keeps the height of the longest one */
+.mo-ex-caps { list-style: none; padding: 0; display: grid; align-self: start; }
+.mo-ex-cap {
+  grid-area: 1 / 1; display: grid; grid-template-columns: auto 1fr; gap: .15rem .9rem; align-items: baseline; align-content: start;
+  opacity: 0; transform: translate3d(0, -6px, 0); transition: opacity var(--mo-t1) ease-in, transform var(--mo-t1) ease-in;
+}
+.mo-ex-cap.is-on { opacity: 1; transform: none; transition: opacity var(--mo-t2) var(--mo-ease) .14s, transform var(--mo-t3) var(--mo-ease) .14s; }
+.mo-ex-ttl {
+  display: flex; align-items: center; gap: .55rem; margin: 0; white-space: nowrap;
+  font-family: var(--serif); font-weight: 600; font-size: clamp(1.08rem, 1.5vw, 1.3rem); letter-spacing: -.01em; color: var(--text);
+}
+.mo-ex-n { display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; font: 700 .74rem/1 var(--sans); color: #fff; background: var(--accent); }
+.mo-ex-txt { margin: 0; max-width: 72ch; font-size: .95rem; line-height: 1.55; color: #2e3a46; text-wrap: pretty; }
+
+.mo-ex-stage { position: relative; min-width: 0; }
+.mo-ex-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--sans); user-select: none; -webkit-user-select: none; }
+
+.mo-ex-bottom { display: flex; align-items: center; gap: .6rem 1.2rem; flex-wrap: wrap; margin-top: .55rem; }
+.mo-ex-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.mo-ex-chip {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .34rem .72rem .34rem .38rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--text-2); font-size: .8rem; font-weight: 600; line-height: 1.1;
+  transition: background-color var(--mo-t1), color var(--mo-t1), border-color var(--mo-t1);
+}
+.mo-ex-chip span { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--paper-2); color: var(--text-2); font-size: .7rem; transition: background-color var(--mo-t1), color var(--mo-t1); }
+.mo-ex-chip:hover { border-color: rgba(31, 95, 174, .45); color: var(--accent); }
+.mo-ex-chip.is-on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mo-ex-chip.is-on span { background: var(--accent); color: #fff; }
+.mo-ex-play {
+  display: inline-grid; width: 2.05rem; height: 2.05rem; border-radius: 50%; place-items: center; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--text); padding: 0;
+}
+.mo-ex-play svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mo-ex-play .i-play { display: none; fill: currentColor; stroke-width: 1.4; }
+.mo-ex-play .i-replay { display: none; stroke-width: 2.2; }
+.mo-ex.is-paused .mo-ex-play .i-play { display: block; }
+.mo-ex.is-paused .mo-ex-play .i-pause, .mo-ex.is-ended .mo-ex-play .i-pause { display: none; }
+.mo-ex.is-ended .mo-ex-play .i-replay { display: block; }
+.mo-ex-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .76rem; color: var(--text-2); }
+.mo-ex-legend span { display: inline-flex; align-items: flex-start; gap: .35rem; }
+.mo-ex-legend svg { width: 1.05rem; height: .9rem; flex: none; margin-top: .15em; }
+.mo-ex-prog { height: 2px; margin: .85rem 0 .1rem; border-radius: 2px; background: var(--line); overflow: hidden; }
+.mo-ex-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--scenebot)); transform-origin: 0 50%; transform: scaleX(0); }
+
+/* static (reduced motion, print): all steps as a list, the last decision of the episode with its legend */
+.mo-ex-static .mo-ex-caps { display: block; }
+.mo-ex-static .mo-ex-cap { opacity: 1; transform: none; margin-bottom: .55rem; }
+.mo-ex-static .mo-ex-chips, .mo-ex-static .mo-ex-prog, .mo-ex-static .mo-ex-clock { display: none; }
+
+/* each step brings forward the rows it talks about; the rest stays readable */
+.moz { transition: opacity var(--mo-t3) var(--mo-ease); }
+.mo-ex-svg[data-step="0"] :is(.moz-d, .moz-l, .moz-p) { opacity: .42; }
+.mo-ex-svg[data-step="1"] .moz-w { opacity: .6; }
+.mo-ex-svg[data-step="2"] :is(.moz-r, .moz-w) { opacity: .55; }
+.mo-ex-svg[data-step="2"] .moz-d { opacity: .7; }
+.mo-ex-svg[data-step="3"] .moz-w { opacity: .62; }
+
+/* SVG parts */
+.moex-gl { fill: var(--text); font-weight: 700; }
+.moex-gs { fill: var(--text-3); font-weight: 500; }
+.moex-sys { fill: var(--accent); font-weight: 700; letter-spacing: .12em; }
+.moex-wl { fill: var(--text-3); font-weight: 500; transition: fill var(--mo-t2); }
+.moex-wl.is-on { fill: var(--text); font-weight: 700; }
+.moex-wt { fill: #edf1f5; }
+.moex-wb { fill: var(--mo-weight); opacity: .6; transition: opacity var(--mo-t2); }
+.moex-wb.is-on { opacity: 1; }
+.moex-seg rect { fill: var(--mo-sand); stroke: var(--mo-sand-line); stroke-width: 1; transition: fill var(--mo-t2), stroke var(--mo-t2); }
+.moex-seg.is-on rect { fill: #f4d283; stroke: #a87b1e; stroke-width: 1.5; }
+.moex-sl { fill: var(--mo-sand-ink); font-weight: 600; }
+.moex-lt { fill: #eef2f6; }
+.moex-lti { opacity: 0; transition: opacity var(--mo-t2); }
+.moex-lti.is-on { opacity: .1; }
+.moex-ln { fill: var(--text-3); font-weight: 600; transition: fill var(--mo-t2); }
+.moex-ll .dot { opacity: .6; transition: opacity var(--mo-t2); }
+.moex-ll .halo { opacity: 0; transform-box: fill-box; transform-origin: center; transition: opacity var(--mo-t2); }
+.moex-ll.is-on .moex-ln { fill: var(--text); font-weight: 700; }
+.moex-ll.is-on .dot { opacity: 1; }
+.moex-ll.is-on .halo { opacity: .22; }
+html.mo .mo-ex.is-playing .moex-ll.is-on .halo { animation: mo-halo 1.8s ease-in-out infinite; }
+@keyframes mo-halo { 0%, 100% { transform: scale(.8); opacity: .3; } 50% { transform: scale(1.25); opacity: .08; } }
+.moex-ax { fill: none; stroke: #aeb9c6; stroke-width: 1; }
+.moex-at { fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.moex-tk { fill: none; stroke: #d6d6dc; stroke-width: 1; }
+.moex-tkd { fill: none; stroke: #6e6e73; stroke-width: 1; }
+.moex-sw { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 2 2.5; opacity: .7; }
+/* MATCHA's values in each tracker's own row: one cell per start frame in the row's colour, the pick at full colour */
+.moex-pick { stroke-width: 2; }
+.moex-pko { fill: none; stroke-width: 1.5; opacity: 0; }
+html.mo .mo-ex.is-playing .mo-ex-svg[data-step="2"] .moex-pko { animation: mo-pko 1.1s ease-in-out 2; }
+@keyframes mo-pko { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
+.moex-playl { stroke: var(--ink); stroke-width: 1.5; }
+.moex-playc { fill: var(--ink); }
+.moex-dia { fill: var(--ink); }
+.mo-ex :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .mo-ex { margin: 1.6rem -.55rem 2rem; }
+  .mo-ex-card { padding: .9rem .7rem .8rem; border-radius: 16px; }
+  .mo-ex-cap { grid-template-columns: 1fr; }
+  .mo-ex-txt { font-size: .9rem; }
+  .mo-ex-clock { font-size: .72rem; gap: .2rem .9rem; }
+  .mo-ex-chip { font-size: .74rem; padding: .3rem .58rem .3rem .3rem; }
+  .mo-ex-legend { font-size: .7rem; gap: .25rem .7rem; }
+  .mo-ex-tile { border-radius: 12px; }
+}
+/* --------------------------------------------------------------------------
+   Print: everything visible, nothing pinned, the explainer as a static block
+   -------------------------------------------------------------------------- */
+@media print {
+  .mo-nav, .mo-veil, .mo-shade, .mo-glow, .mo-ring, .mo-ex-chips, .mo-ex-prog { display: none !important; }
+  html.mo :is(.paper-title, .h-display, .sec-head h2, .subhead, .bibtex h2, .tldr, .lede, .sec-text, .src-intro,
+    .hero-cap, .authors, .actions, .eyebrow, .cap, .table-note, .note, .src-title, .car-nav, .bibtex pre, .fig figcaption,
+    .compare > .clip, .src-grid > .clip, .sim-item > .clip, .car-item > .clip, .values-anim > .clip, .clip-hand,
+    .fig > a, .fig > a img, .trackers li, .table-wrap tr, .mo-wi, .trackers .dot, .mo-ex-card, .mo-ex-cap,
+    .mo-flow .mo-sys, .mo-flow .mo-node, .mo-flow .mo-link, .mo-flow .mo-out, .mo-flow .mo-loop) {
+    opacity: 1 !important; transform: none !important; filter: none !important; clip-path: none !important;
+  }
+  .mo-ex-cap { grid-area: auto !important; }
+  html.mo-pin .mo-scene::after { display: none !important; }
+  html.mo-pin .mo-scene > .stage { position: static !important; transform: none !important; }
+  html.mo-pin .mo-scene + main { margin-top: 0 !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-nav, .mo-nav *, .mo-ind { transition: none !important; animation: none !important; }
+}

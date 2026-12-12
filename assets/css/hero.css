@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Hero (theme layer). Loaded after site.css, motion.css (and capability.css), before theme.css.
+   Behaviour in assets/js/hero.js (deferred, after motion.js).
+
+   First screen: a cover, as on a monochrome research page. Title, buttons and authors stand on a
+   still of the hero video's own run (assets/img/cover-1209b.jpg: the robot carrying the box to the side table, from
+   the recording without the burned-in overlays, a little darker and less saturated) under a shade.
+   assets/img/cover-1209b-lit.jpg is the same frame, crisper and at full colour: the landing turns
+   to it while the shade lifts (it is only requested on html.th-fly).
+   Right below the cover: the real hero video and its caption. Text never lies on a video.
+
+   Classes on <html>
+     mo-intro      (motion-boot.js) fresh visit at the top: the opening plays (CSS only, no script needed)
+     th-hero-done  (hero.js) any input, a scroll, or a restored position: the opening ends at once
+     th-intro      (hero.js) keeps the scroll cue's light running after motion-boot.js drops mo-intro (2.6 s)
+     th-no-authors (hero.js) site.js left the authors hidden ("anonymous": true, or site.js missing): no
+                   reserved place for them
+     th-fly        (hero.js) desktop with a fine pointer: while scrolling, the still shrinks into the video
+                   slot and fades there, showing the video in its slot (the video starts as soon as its slot
+                   is on screen, before the still fades; transform, opacity and clip-path only; see hero.js)
+   Without JavaScript, with reduced motion, or if hero.js is missing: the same cover, static.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Cover
+   -------------------------------------------------------------------------- */
+.stage { padding: 0 0 clamp(56px, 6vw, 96px); background: #0a0a0b; }
+.th-cover {
+  position: relative; /* no z-index, no transform: the cover must not be a stacking context (see th-fly) */
+  display: flex; flex-direction: column; justify-content: center; /* the text block in the middle of the screen */
+  min-height: 100vh; min-height: 100svh;
+  padding: calc(52px + clamp(40px, 6vw, 88px)) clamp(20px, 4.2vw, 48px) clamp(72px, 9vw, 112px);
+  /* the landing moves the title up; a reload must not restore the scroll position from a node inside it */
+  overflow-anchor: none;
+}
+/* where the landing cannot run (touch, a narrow or short window): the cover is as tall as its text plus air,
+   so the pill and the top of the video show on the first screen (a 768 x 1024 tablet had 400 px of empty dark);
+   the video is in sight, so no scroll cue */
+@media not all and (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) {
+  .th-cover { min-height: 0; padding-top: calc(52px + clamp(64px, 10vw, 120px)); padding-bottom: clamp(64px, 8vw, 104px); }
+  .th-cue { display: none; }
+}
+.th-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #0a0a0b; }
+.th-backdrop-img { position: absolute; inset: 0; background: url("../img/cover-1209b.jpg?v=036a27f2") 50% 50% / cover no-repeat; }
+.th-backdrop-lit { position: absolute; inset: 0; opacity: 0; background: 50% 50% / cover no-repeat; }
+html.th-fly .th-backdrop-lit { background-image: url("../img/cover-1209b-lit.jpg?v=f466ab7f"); }
+/* the shade of the cover: darker where the text is, melting into the page colour at the bottom */
+.th-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 46%, rgba(10, 10, 11, .55), rgba(10, 10, 11, .25) 70%),
+    linear-gradient(rgba(10, 10, 11, .55), rgba(10, 10, 11, .2) 38%, rgba(10, 10, 11, .45) 72%, #0a0a0b);
+}
+/* where the cover is only as tall as its text (no landing; phones have their own shade below), the subtitle lies
+   on the bright wall at the top of the picture: one flat tenth darker there (768 px wide: 4.2 -> 4.8:1) */
+@media not all and (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) {
+  .th-shade {
+    background:
+      linear-gradient(rgba(10, 10, 11, .1), rgba(10, 10, 11, .1)),
+      radial-gradient(ellipse 70% 60% at 50% 46%, rgba(10, 10, 11, .55), rgba(10, 10, 11, .25) 70%),
+      linear-gradient(rgba(10, 10, 11, .55), rgba(10, 10, 11, .2) 38%, rgba(10, 10, 11, .45) 72%, #0a0a0b);
+  }
+}
+/* wide screens with a fine pointer (where hero.js may run the landing): the still is one screen high, so that
+   switching it to position: fixed at the top of the page keeps its box (no layout shift), and the picture is a
+   centred 16:9 box covering the screen (the same crop as "cover"), so that hero.js can shrink it exactly onto
+   the 16:9 video on any window shape */
+@media (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) {
+  .th-backdrop, .th-shade { bottom: auto; height: 100vh; }
+  .th-backdrop-img {
+    inset: auto; left: 50%; top: 50%; width: max(100%, 177.7778vh); height: auto; aspect-ratio: 16 / 9;
+    margin: min(-28.125%, -50vh) 0 0 min(-50%, -88.8889vh); /* minus half the box (margins in % of the width) */
+  }
+}
+
+.th-cover > .stage-title { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0; text-align: center; }
+.stage .paper-title { margin: 0; max-width: none; font-size: clamp(20px, 2.25vw, 32px); text-wrap: initial; }
+.th-t1 {
+  display: block; color: #f5f5f7;
+  font-family: var(--serif); font-weight: 700; font-size: clamp(40px, 6.6vw, 92px); line-height: 1.02; letter-spacing: -.032em;
+  text-wrap: balance;
+}
+.th-t2 {
+  display: block; max-width: 1000px; margin: 14px auto 0; color: rgba(245, 245, 247, .86); /* >= 4.5:1 on the still */
+  font-family: var(--serif); font-weight: 600; font-size: clamp(20px, 2.25vw, 32px); line-height: 1.12; letter-spacing: -.02em;
+  text-wrap: balance;
+}
+/* where the cover is only as tall as its text (no landing), the text covers more of the bright picture */
+@media not all and (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) { .th-t2 { color: rgba(245, 245, 247, .9); } }
+.stage .tldr {
+  max-width: 760px; margin: 26px auto 0; color: rgba(245, 245, 247, .74);
+  font-size: clamp(17px, 1.45vw, 21px); font-weight: 500; line-height: 1.45; letter-spacing: -.012em;
+}
+.stage .actions { margin-top: 32px; gap: 10px; }
+/* authors last: site.js fills them in after the parser is done, so they only grow downwards */
+.stage .authors { max-width: 900px; margin: 26px auto 0; }
+/* ... and a phone can paint a frame before that, with the video right below: keep the authors' place from the
+   start (filled heights measured from 320 to 1920 px wide; a block that ends up shorter only leaves a little air) */
+html.mo-js .stage .authors { min-height: 108px; } /* up to 107 px filled at 1280-1920 */
+html.mo-js .stage .authors[hidden] { display: block !important; visibility: hidden; }
+@media (max-width: 539px) { html.mo-js .stage .authors { min-height: 126px; } }
+@media (max-width: 389px) { html.mo-js .stage .authors { min-height: 150px; } }
+@media (max-width: 339px) { html.mo-js .stage .authors { min-height: 175px; } }
+/* ... unless site.js has left them hidden (anonymous version, or site.js missing): then they take no place */
+html.th-no-authors .stage .authors { min-height: 0; }
+html.th-no-authors .stage .authors[hidden] { display: none !important; }
+.stage .author-list { font-size: clamp(14px, 1.15vw, 16px); line-height: 1.55; font-weight: 600; color: rgba(245, 245, 247, .9); gap: 0; }
+.stage .author-row { gap: 0 1.05em; }
+.stage .author { white-space: nowrap; }
+.stage .author a:hover { color: #f5f5f7; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.stage .authors sup { font-size: 11px; font-weight: 500; color: rgba(245, 245, 247, .64); margin-left: .12em; } /* >= 4.5:1 on the still */
+.stage .affil-list { margin-top: 6px; gap: 0 1em; font-size: clamp(13px, 1vw, 14.5px); font-weight: 500; color: rgba(245, 245, 247, .74); }
+.stage .affil-list sup, .stage .author-note sup { margin: 0 .15em 0 0; }
+.stage .author-note { margin-top: 2px; font-size: 13px; color: rgba(245, 245, 247, .6); }
+
+/* scroll cue: a hairline at the bottom of the cover; a short light runs down it three times, then it rests.
+   It runs on mo-intro (motion-boot.js, removed at 2.6 s) or th-intro (hero.js, removed when the light is done),
+   so it is not cut mid-run; any input lets it fade out within .4 s (th-cue-out takes over from where it is) */
+.th-cue {
+  position: absolute; left: 50%; bottom: clamp(22px, 3.4vw, 36px); width: 1px; height: 40px; margin-left: -.5px;
+  overflow: hidden; pointer-events: none;
+  background: linear-gradient(rgba(245, 245, 247, .45), rgba(245, 245, 247, 0));
+}
+.th-cue::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 14px; background: #f5f5f7; opacity: 0; }
+html:is(.mo-intro, .th-intro) .th-cue::after { animation: th-cue 2.6s cubic-bezier(.65, 0, .35, 1) 1.4s 3 both; } /* fresh visits at the top only */
+html.th-hero-done:is(.mo-intro, .th-intro) .th-cue::after {
+  animation: th-cue 2.6s cubic-bezier(.65, 0, .35, 1) 1.4s 3 both, th-cue-out .4s cubic-bezier(.22, .61, .36, 1) both;
+}
+@keyframes th-cue {
+  0% { transform: translate3d(0, -14px, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate3d(0, 40px, 0); opacity: 0; }
+}
+@keyframes th-cue-out { to { opacity: 0; } }
+
+/* --------------------------------------------------------------------------
+   The video slot, right below the cover (the video's attributes are untouched)
+   -------------------------------------------------------------------------- */
+/* at most as wide as lets the landed video and its caption fit one screen below the navigation */
+.stage .hero {
+  width: min(1180px, calc(100% - 2 * clamp(20px, 4.2vw, 48px)), max(calc((100vh - 186px) * 16 / 9), 640px));
+  margin: clamp(32px, 4vw, 56px) auto 0;
+}
+.th-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 26px; margin: 0 0 14px; padding: 0 11px 0 9px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06);
+  font-size: 12px; font-weight: 600; letter-spacing: .01em; line-height: 1; color: #f5f5f7; white-space: nowrap;
+}
+.th-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f5f5f7; box-shadow: 0 0 0 3px rgba(255, 255, 255, .18); }
+.stage .hero .clip { border-radius: 12px; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
+.stage .hero .clip video { background: #000; }
+.stage .hero-cap { margin: 14px 0 0; padding: 0; text-align: left; font-size: 13.5px; line-height: 1.5; color: rgba(245, 245, 247, .5); }
+
+/* --------------------------------------------------------------------------
+   Phones: a left-aligned cover as tall as its text, the video right after it
+   -------------------------------------------------------------------------- */
+@media (max-width: 700px) {
+  .th-cover { display: block; min-height: 0; padding: 92px 20px 32px; }
+  /* the text runs over the whole width, outside the darker middle of the desktop shade: a flatter, deeper one */
+  .th-shade { background: linear-gradient(rgba(10, 10, 11, .66), rgba(10, 10, 11, .56) 40%, rgba(10, 10, 11, .62) 75%, #0a0a0b); }
+  /* the robot stands right of centre in the still: keep it in the narrow crop */
+  .th-backdrop-img { background-position: 45% 50%; }
+  .th-cover > .stage-title { text-align: left; }
+  .th-t1 { text-wrap: pretty; }
+  .th-t2 { margin: 10px 0 0; color: rgba(245, 245, 247, .9); text-wrap: pretty; }
+  .stage .tldr { margin: 18px 0 0; font-size: 17px; line-height: 1.5; }
+  .stage .actions { justify-content: flex-start; margin-top: 22px; gap: 8px; }
+  .stage .btn { padding: 0 16px; font-size: 14px; }
+  .stage .authors { margin: 22px 0 0; }
+  .stage .author-list, .stage .author-row, .stage .affil-list { align-items: flex-start; justify-content: flex-start; }
+  .stage .author-row { gap: 0 .9em; }
+  .th-cue { display: none; }
+  .stage .hero { width: calc(100% - 40px); margin-top: 0; }
+  .th-pill { margin-bottom: 12px; }
+  .stage .hero-cap { font-size: 13px; }
+}
+
+/* --------------------------------------------------------------------------
+   Opening (fresh visit at the top; CSS only). Each block rises 16 px and fades in, 1.2 s, in four beats.
+   Only "from" is written, with fill backwards: if an animation is cancelled, the element stands as it is.
+   -------------------------------------------------------------------------- */
+/* the hero's text never waits for motion.js: undo motion.css's hidden start states here (hero.js also marks
+   these elements as shown, so motion.js leaves them alone) */
+html.mo .stage :is(.paper-title, .tldr, .actions, .authors, .hero-cap):not(.mo-in) { opacity: 1; transform: none; }
+@keyframes th-rise { from { opacity: 0; transform: translate3d(0, 16px, 0); } }
+@keyframes th-settle { from { transform: scale(1.04); } }
+html.mo-intro .th-cover :is(.th-t1, .th-t2, .tldr, .actions, .authors) { animation: th-rise 1.2s cubic-bezier(.16, 1, .3, 1) backwards; }
+html.mo-intro .th-cover .th-t1 { animation-delay: .12s; }
+html.mo-intro .th-cover .th-t2 { animation-delay: .18s; }
+html.mo-intro .th-cover .tldr { animation-delay: .24s; }
+html.mo-intro .th-cover .actions { animation-delay: .36s; }
+html.mo-intro .th-cover .authors { animation-delay: .48s; }
+html.mo-intro .th-backdrop-img { animation: th-settle 2.4s cubic-bezier(.16, 1, .3, 1) backwards; }
+/* any input ends the opening; parts below the first screen (phones) start in place */
+html.th-hero-done .th-cover :is(.th-t1, .th-t2, .tldr, .actions, .authors),
+html.th-hero-done .th-backdrop-img,
+html.mo-intro .th-cover .th-still { animation: none !important; }
+
+/* --------------------------------------------------------------------------
+   Landing (html.th-fly, set by hero.js only at the top of the page on wide screens with a fine pointer).
+   The still and the shade are fixed above the page and below the cover's text and the navigation; hero.js
+   writes their transform, clip-path and opacity while scrolling, and hides them once the still has landed.
+   -------------------------------------------------------------------------- */
+html.th-fly .th-backdrop, html.th-fly .th-shade { position: fixed; z-index: 5; }
+html.th-fly .th-backdrop { transform-origin: 0 0; }
+html.th-fly .th-cover > .stage-title, html.th-fly .th-cue { z-index: 6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .th-cue::after, .th-backdrop-img, .th-cover :is(.th-t1, .th-t2, .tldr, .actions, .authors) { animation: none !important; }
+}
+@media print {
+  .th-backdrop, .th-shade, .th-cue { display: none !important; }
+  .th-cover { min-height: 0; padding-top: 1rem; }
+}
+
+/* --------------------------------------------------------------------------
+   TL;DR below the hero video (the cover keeps only title, buttons and authors)
+   -------------------------------------------------------------------------- */
+.stage > .tldr {
+  max-width: 860px; margin: 64px auto 0; padding: 0 24px; text-align: center; color: rgba(245, 245, 247, .82);
+  font-size: clamp(19px, 1.7vw, 25px); font-weight: 500; line-height: 1.42; letter-spacing: -.014em; text-wrap: balance;
+}
+.stage > .tldr b { font-weight: 700; color: #f5f5f7; }
+@media (max-width: 700px) {
+  .stage > .tldr { margin: 36px 0 0; padding: 0 20px; text-align: left; font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+}
+
+/* the picture starts at the navigation's lower edge, so the robot's head is not under the bar (the still has it
+   in its top few per cent); hero.js takes the drop back while the still lands */
+html.mo-js .th-backdrop-img { top: 52px; }
+@media (min-width: 960px) and (min-height: 620px) and (hover: hover) and (pointer: fine) {
+  html.mo-js .th-backdrop-img { top: 52px; margin-top: 0; }
+  .th-t2 { color: rgba(245, 245, 247, .88); }
+}
+
+/* main session 12-09 (fixups.py): a larger author block on the cover (user: the authors' type was too small). The
+   reserved heights are the filled heights measured from 320 to 1920 px wide with these sizes (site.js fills the block
+   after parsing; a block that ends up shorter only leaves a little air) */
+.stage .author-list { font-size: clamp(16px, 1.4vw, 20px); line-height: 1.5; }
+.stage .authors .author sup { font-size: max(11px, .62em); }
+.stage .affil-list { margin-top: 8px; font-size: clamp(14px, 1.12vw, 16px); }
+.stage .author-note { margin-top: 3px; font-size: 14px; }
+@media (max-width: 700px) { .stage .author-list { font-size: 16px; } .stage .affil-list { font-size: 14px; } }
+html.mo-js .stage .authors { min-height: 107px; } /* 600-1279: 106.1 */
+@media (min-width: 1280px) { html.mo-js .stage .authors { min-height: 120px; } } /* up to 119.1 */
+@media (max-width: 599px) { html.mo-js .stage .authors { min-height: 130px; } } /* 430-599: 129.4 */
+@media (max-width: 429px) { html.mo-js .stage .authors { min-height: 154px; } } /* 360-429: 153.7 */
+@media (max-width: 359px) { html.mo-js .stage .authors { min-height: 179px; } } /* 320-359: 178.0 */
+html.th-no-authors .stage .authors { min-height: 0; }

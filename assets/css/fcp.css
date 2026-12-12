@@ -1,0 +1,291 @@
+/* ==========================================================================
+   Fig. 3 of the paper, drawn natively (section 03, #composition): a long MuJoCo task, MATCHA against the privileged
+   hard switch on the same start. Behaviour in assets/js/fcp.js; markup in index.html between the fcp:fig markers.
+
+   index.html holds the complete final state (what shows without JavaScript, with reduced motion and in print):
+   four snapshots of MATCHA's run, each with its objective weight and tracker and a connector down to the bar; the
+   MATCHA bar and the hard-switch bar (tracker in control over time); the segment row, the weight row and the time
+   axis. Times come from the paper's episode files (steps / 50 Hz); positions are % of the plot (see make_fig.py).
+   Two layouts in the markup: .fcp-w (one timeline, 0-41.28 s) and, on phones, .fcp-n (two timelines, 0-20 s and
+   20-41.28 s on one scale, two snapshots above each), so no label is ever drawn below 11 px.
+   fcp.js adds .fcp-js (hover / tap read-outs) and, when motion is allowed, .fcp-anim (the start state) with
+   .fcp-set (rows set up), .fcp-sweep / .fcp-run (the playhead sweeps the run) and .is-on on each element it reaches;
+   .fcp-out fades the figure out for a moment before a replay starts it again.
+   Each snapshot is a short loop (<video>, poster = the paper still = its frame 0) in a 4:5 box; fcp.js plays it only
+   while it is on screen (and, during the story, once the playhead has reached it) and puts a button over it
+   (.fcp-vt: click / tap to pause or play; a small round badge in the corner, never any text over the frame).
+   Animated: transform, opacity, stroke-dashoffset only. Every box has its size before any poster or video arrives.
+   ========================================================================== */
+
+.fcp {
+  --fcp-ease: cubic-bezier(.16, 1, .3, 1);   /* entrances */
+  --fcp-io: cubic-bezier(.65, 0, .35, 1);    /* travel */
+  --fcp-wheat: #f1e6bf;                      /* objective-weight chips (paper) */
+  --fcp-ink: #1c1c1c;                        /* ink on HERO-S / SceneBot (paper) */
+  --fcp-track: #ececf0;                      /* a bar before the playhead reaches it */
+  --fcp-pad: clamp(10px, 1.4vw, 20px);
+  --fcp-fs: clamp(11px, 2.05cqi, 15px);      /* figure text, wide layout */
+  --fcp-fs-n: clamp(11px, 3.25cqi, 12.5px);  /* figure text, phones */
+  margin: 0;
+}
+.fcp-board {
+  position: relative; padding: var(--fcp-pad); background: #fff; border-radius: 20px;
+  box-shadow: var(--th-board, 0 0 0 1px rgba(0, 0, 0, .08));
+  container-type: inline-size;
+  font-family: var(--sans); color: var(--text); line-height: 1.2;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.fcp-vis { position: relative; }
+.fcp-lay { --L: 14%; font-size: 12px; font-size: var(--fcp-fs); }
+.fcp-n { display: none; font-size: 11px; font-size: var(--fcp-fs-n); }
+.fcp-blk + .fcp-blk { margin-top: 1.7em; }
+.fcp p { margin: 0; }
+.fcp b { font-weight: 500; }
+/* no "tap the figure to open it at full size" (site.css, touch screens): this figure is not a link */
+.fig.fcp figcaption::after { content: none; }
+
+/* ---------------------------------------------------------------- snapshots */
+.fcp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 1.6%; }
+.fcp-tile { min-width: 0; }
+.fcp-th { display: flex; justify-content: space-between; align-items: baseline; gap: .4em; margin: 0 0 .5em; padding: 0 .1em; white-space: nowrap; }
+.fcp-act { font-size: 1.04em; font-weight: 600; letter-spacing: -.012em; color: var(--text); }
+.fcp-tm { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.fcp-media { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #f1f1f3; transform: translateZ(0); }
+.fcp .fcp-media video { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; background: #f1f1f3; }
+
+/* the loop's button (built by fcp.js): the whole frame is the hit target; the badge sits in the bottom right corner.
+   Paused by the reader, refused by the browser or reduced motion: the play badge shows. Playing: the pause badge
+   shows under the pointer or keyboard focus only. */
+.fcp-vt {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit;
+  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.fcp-vt:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.fcp-vg {
+  position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(29, 29, 31, .56); color: #fff; opacity: 0; transform: scale(.86);
+  transition: opacity .25s ease, transform .35s var(--fcp-ease);
+}
+.fcp-vg svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.fcp-vg .i-play { display: none; fill: currentColor; stroke-width: 1.2; }
+.fcp-vt:not(.is-pl) .fcp-vg .i-play { display: block; }
+.fcp-vt:not(.is-pl) .fcp-vg .i-pause { display: none; }
+.fcp-vt.is-ask .fcp-vg, .fcp-vt:focus-visible .fcp-vg { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) { .fcp-vt:hover .fcp-vg { opacity: 1; transform: none; } }
+.fcp-chips { display: grid; grid-template-columns: 42fr 56.5fr; column-gap: 1.5%; margin-top: .45em !important; }
+.fcp-wc, .fcp-tc { display: block; height: 1.85em; line-height: 1.85em; border-radius: 6px; text-align: center; white-space: nowrap; overflow: hidden; font-weight: 500; }
+.fcp-wc { background: var(--fcp-wheat); color: var(--fcp-ink); }
+.fcp-tc { background: var(--c); color: var(--fcp-ink); }
+.fcp-tc.fcp-on-dark { color: #fff; }
+
+/* ---------------------------------------------------------------- connectors (tracker chip -> the bar at that time) */
+.fcp-cn { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 64; overflow: visible; }
+.fcp-n .fcp-cn { aspect-ratio: 1000 / 104; }
+.fcp-cl { fill: none; stroke: rgba(29, 29, 31, .42); stroke-width: 2.2; stroke-linecap: round; }
+.fcp-n .fcp-cl { stroke-width: 3.8; }
+.fcp-ca { fill: var(--text); }
+
+/* ---------------------------------------------------------------- rows: MATCHA, hard switch, segment, weight, axis */
+.fcp-rows { position: relative; display: grid; grid-template-columns: var(--L) minmax(0, 1fr); align-items: center; row-gap: .34em; }
+.fcp-rl { grid-column: 1; padding-right: .6em; text-align: right; white-space: nowrap; color: var(--text-3); line-height: 1; }
+.fcp-plot { grid-column: 2; position: relative; width: calc(100% * var(--span, 1)); }
+.fcp-p-m { height: 1.85em; }
+.fcp-p-h { height: 1.6em; }
+.fcp-p-s { height: 1.7em; }
+.fcp-p-w { height: 1.7em; }
+.fcp-p-a { height: 2.4em; }
+
+.fcp-bar { position: absolute; inset: 0; border-radius: 5px; overflow: hidden; transform: translateZ(0); }
+.fcp-cut-r .fcp-bar { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.fcp-cut-l .fcp-bar { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.fcp-sg { position: absolute; top: 0; bottom: 0; background: var(--c); box-shadow: .5px 0 0 var(--c); }
+.fcp-dl { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .95) 0 2px, transparent 2px 3.5px); }
+/* the empty track (animated only): 1 px past the bar on every side (no seam), above the labels, so as it slides away it
+   uncovers each label together with its colour */
+.fcp-cov { display: none; position: absolute; inset: -1px; z-index: 3; background: var(--fcp-track); }
+.fcp-bl { position: absolute; top: 50%; z-index: 2; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1; color: var(--fcp-ink); }
+.fcp-bl.fcp-on-dark { color: #fff; }
+/* phones: the smaller part of a piece cut at 20 s carries its label only where it fits (text + about 5 px; the widths
+   are Inter 500 in em, measured in Chrome, and a container query's em is the container's own font size) */
+.fcp-blb { position: absolute; top: 0; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.fcp-blb .fcp-bl { position: static; transform: none; }
+.fcp-fit { container: fcp-fit / inline-size; }
+@container fcp-fit (max-width: 4.42em) { .fcp .fcp-fit.fcp-fit-hero-s > b { display: none; } }
+@container fcp-fit (max-width: 3.67em) { .fcp .fcp-fit.fcp-fit-sonic > b { display: none; } }
+@container fcp-fit (max-width: 3.42em) { .fcp .fcp-fit.fcp-fit-dance > b { display: none; } }
+@container fcp-fit (max-width: 4.17em) { .fcp .fcp-fit.fcp-fit-posture > b { display: none; } }
+
+/* the hard switch falls: a cross right after its bar, then the words */
+.fcp-fall { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: .4em; padding-left: .35em; white-space: nowrap; color: var(--text); }
+.fcp-x { display: block; width: 1.05em; height: 1.05em; overflow: visible; }
+.fcp-x path { fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linecap: round; }
+
+.fcp-sl { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+.fcp-sl b { display: block; white-space: nowrap; color: var(--text); }
+.fcp-tick { position: absolute; top: .22em; bottom: .22em; width: 1px; margin-left: -.5px; background: rgba(0, 0, 0, .2); }
+.fcp-tick.fcp-dot { background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .5) 0 1.2px, transparent 1.2px 3.4px); }
+
+.fcp-wk {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  border: solid #fff; border-width: 0 1px; border-radius: 5px; background: var(--fcp-wheat); background-clip: padding-box;
+}
+.fcp-wk.fcp-ck-r { border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.fcp-wk.fcp-ck-l { border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.fcp-wk b { display: block; white-space: nowrap; color: var(--fcp-ink); letter-spacing: -.005em; }
+
+.fcp-axl { position: absolute; left: 0; right: 0; top: .1em; height: 1px; background: rgba(0, 0, 0, .26); transform-origin: 0 50%; }
+.fcp-tk { position: absolute; top: .1em; padding-top: .62em; transform: translateX(-50%); white-space: nowrap; line-height: 1; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* the playhead's read-out takes the place of a tick numeral as it passes it (a scrubber) */
+.fcp-anim.fcp-sweep .fcp-tk { transition: opacity .14s ease; }
+.fcp-anim.fcp-sweep .fcp-tk.is-under { opacity: 0; }
+.fcp-tk::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: .38em; margin-left: -.5px; background: rgba(0, 0, 0, .26); }
+.fcp-u { position: absolute; left: 100%; top: .62em; }
+
+/* text alternative: read by screen readers, not shown */
+.fcp-alt { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---------------------------------------------------------------- phones: two timelines, two snapshots above each */
+@media (max-width: 540px) {
+  .fcp-w { display: none; }
+  .fcp-n { display: block; }
+  .fcp-n .fcp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3%; }
+  .fcp-n .fcp-rl { padding-right: .5em; letter-spacing: -.005em; }
+}
+@media (max-width: 700px) {
+  .fcp { --fcp-pad: 12px; }
+  .fcp-board { border-radius: 16px; }
+}
+
+/* ---------------------------------------------------------------- read-outs (.fcp-js): hover / tap a bar, a segment or a weight */
+/* one line, always in the lane between the snapshot chips and the MATCHA bar (fcp.js), so it never covers a bar */
+.fcp-tip {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; white-space: nowrap;
+  padding: .42em .72em .44em; border-radius: 9px; background: rgba(255, 255, 255, .97);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .07), 0 10px 28px -8px rgba(0, 0, 0, .22);
+  font-size: 12px; line-height: 1.3; color: var(--text-2);
+  opacity: 0; transition: opacity .16s ease;
+}
+.fcp-tip.is-on { opacity: 1; }
+.fcp-tip small { font-size: 11px; color: var(--text-3); margin-right: .55em; }
+.fcp-tip strong { display: inline-flex; align-items: center; gap: .4em; font-weight: 600; color: var(--text); }
+.fcp-tip strong i { width: .62em; height: .62em; border-radius: 50%; background: var(--c); }
+.fcp-tip em { font-style: normal; margin-left: .5em; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.fcp-js .fcp-rows { cursor: default; }
+.fcp-sg, .fcp-sl b, .fcp-wk { transition: opacity .25s ease; }
+.fcp-plot.is-hl .fcp-sg:not(.is-hl), .fcp-plot.is-hl .fcp-wk:not(.is-hl), .fcp-plot.is-hl .fcp-sl:not(.is-hl) b { opacity: .32; }
+
+/* ---------------------------------------------------------------- pause / replay (built by fcp.js when it animates) */
+.fcp-play {
+  position: absolute; z-index: 5; left: var(--fcp-pad); bottom: calc(var(--fcp-pad) + .05em);
+  display: grid; place-items: center; width: 2.3em; height: 2.3em; padding: 0; margin: 0; border-radius: 50%; cursor: pointer;
+  font-size: 12px; font-size: var(--fcp-fs);
+  border: 1px solid rgba(0, 0, 0, .12); background: #fff; color: var(--text);
+  transition: border-color .2s ease, background-color .2s ease, opacity .4s ease;
+}
+.fcp-play::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.fcp-play:hover { border-color: rgba(0, 0, 0, .3); }
+.fcp-play:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fcp-play svg { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fcp-play .i-play { display: none; fill: currentColor; stroke-width: 1.4; }
+.fcp-play .i-replay { display: none; stroke-width: 2.2; }
+.fcp.is-paused .fcp-play .i-play { display: block; }
+.fcp.is-paused .fcp-play .i-pause, .fcp.is-ended .fcp-play .i-pause, .fcp.is-ended .fcp-play .i-play { display: none; }
+.fcp.is-ended .fcp-play .i-replay { display: block; }
+@media (max-width: 540px) { .fcp-play { font-size: var(--fcp-fs-n); width: 2.6em; height: 2.6em; bottom: var(--fcp-pad); } }
+
+/* ---------------------------------------------------------------- playhead (built by fcp.js) */
+.fcp-phw { position: absolute; grid-column: 2; grid-row: 1 / 6; top: 0; bottom: 0; left: 0; width: calc(100% * var(--span, 1)); pointer-events: none; z-index: 4; }
+/* the playhead: a line through the two bars only (from the hard switch's fall on, through the MATCHA bar only) and a
+   short stub across the axis above the read-out; fcp.js sets the pieces' tops and heights from the rows (on resize) */
+.fcp-ph { position: absolute; left: -.75px; top: 0; width: 1.5px; height: 0; will-change: transform; }
+.fcp-ph i { position: absolute; left: 0; width: 1.5px; border-radius: 1px; background: var(--text); }
+.fcp-ph-m::before { content: ""; position: absolute; left: 50%; top: -3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--text); }
+.fcp-ph-h { transition: opacity .3s ease; }
+.fcp-phw.is-fell .fcp-ph-h { opacity: 0; }
+/* the read-out sits on the tick numerals' line (its text centre = theirs) */
+.fcp-pw { position: absolute; left: 0; bottom: .38em; will-change: transform; contain: layout style; }
+.fcp-pill {
+  display: block; transform: translateX(-50%); width: 4.1em; padding: .28em 0 .3em; border-radius: 999px; text-align: center; white-space: nowrap; contain: layout paint style;
+  background: var(--text); color: #fff; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+.fcp-dg { display: inline-block; height: 1em; overflow: hidden; vertical-align: top; }
+.fcp-ds { display: block; }
+.fcp-ds i { display: block; width: .62em; height: 1em; line-height: 1em; font-style: normal; text-align: center; }
+.fcp-dp, .fcp-su { display: inline-block; vertical-align: top; height: 1em; line-height: 1em; }
+.fcp-phw { opacity: 0; transition: opacity .45s ease; }
+.fcp-run .fcp-phw.is-here { opacity: 1; }
+
+/* ================================================================ animated (.fcp-anim): the start state and how each part enters */
+.fcp-anim .fcp-cov { display: block; will-change: transform; }
+.fcp-anim .fcp-cl { stroke-dasharray: 1 1; }
+.fcp-anim .fcp-x path { stroke-dasharray: 1 1; }
+
+/* a replay: the figure fades out, then starts again from the start state (fcp.js) */
+.fcp-vis { transition: opacity .25s ease; }
+.fcp.fcp-out .fcp-vis { opacity: 0; }
+
+/* set-up (1.2 s): row names, the bars (their empty tracks), the segment row, the weight row and the axis */
+.fcp-anim .fcp-rl, .fcp-anim .fcp-sl b, .fcp-anim .fcp-wk, .fcp-anim .fcp-tick {
+  transition: opacity .6s var(--fcp-ease), transform .9s var(--fcp-ease);
+}
+.fcp-anim .fcp-tk { transition: opacity .6s var(--fcp-ease); }
+.fcp-anim .fcp-axl { transition: transform 1s var(--fcp-io); }
+.fcp-anim .fcp-bar { transition: opacity .6s ease; }
+.fcp-anim:not(.fcp-set) .fcp-rl, .fcp-anim:not(.fcp-set) .fcp-sl b, .fcp-anim:not(.fcp-set) .fcp-wk, .fcp-anim:not(.fcp-set) .fcp-tick { opacity: 0; transform: translate3d(0, 7px, 0); }
+.fcp-anim:not(.fcp-set) .fcp-tk, .fcp-anim:not(.fcp-set) .fcp-bar { opacity: 0; }
+.fcp-anim:not(.fcp-set) .fcp-axl { transform: scaleX(0); }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-rl-m { transition-delay: 0ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-rl-h { transition-delay: 60ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-rl-s { transition-delay: 120ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-rl-w { transition-delay: 180ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-p-m .fcp-bar { transition-delay: 60ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-p-h .fcp-bar { transition-delay: 120ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-tk { transition-delay: calc(220ms + var(--i, 0) * 60ms); }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-sl b, .fcp-anim.fcp-set:not(.fcp-sweep) .fcp-tick { transition-delay: calc(200ms + var(--i, 0) * 45ms); }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-wk { transition-delay: calc(280ms + var(--i, 0) * 45ms); }
+
+/* the sweep: the reference segment and the weight under the playhead are lit, the others step back */
+.fcp-anim.fcp-sweep .fcp-sl:not(.is-cur) b, .fcp-anim.fcp-sweep .fcp-wk:not(.is-cur) { opacity: .4; }
+.fcp-anim.fcp-sweep .fcp-sl b, .fcp-anim.fcp-sweep .fcp-wk { transition: opacity .5s ease, transform .9s var(--fcp-ease); }
+
+/* bars: the colour and the label come from under the moving track (fcp.js); the hard switch's track ends at its fall */
+.fcp-anim .fcp-cov.is-gone { opacity: 0; transition: opacity .8s ease .15s; }
+
+/* the fall: the cross draws, then the words */
+.fcp-anim .fcp-x path { transition: stroke-dashoffset .22s var(--fcp-io); }
+.fcp-anim .fcp-x path + path { transition-delay: .16s; }
+.fcp-anim .fcp-fl { transition: opacity .55s var(--fcp-ease) .38s, transform .8s var(--fcp-ease) .38s; }
+.fcp-anim .fcp-fall:not(.is-on) .fcp-x path { stroke-dashoffset: 1; }
+.fcp-anim .fcp-fall:not(.is-on) .fcp-fl { opacity: 0; transform: translate3d(-8px, 0, 0); }
+
+/* snapshots: the four frames are set up with the rows under a white veil; when the playhead reaches a snapshot's
+   time the veil lifts and the frame settles, its labels and chips rise in, then its connector draws down to the bar */
+.fcp-anim .fcp-media { transition: opacity .8s var(--fcp-ease); }
+.fcp-anim:not(.fcp-set) .fcp-media { opacity: 0; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-tile:nth-child(2) .fcp-media { transition-delay: 60ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-tile:nth-child(3) .fcp-media { transition-delay: 120ms; }
+.fcp-anim.fcp-set:not(.fcp-sweep) .fcp-tile:nth-child(4) .fcp-media { transition-delay: 180ms; }
+.fcp-anim .fcp-media::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .9s var(--fcp-ease); }
+.fcp-anim .fcp-tile:not(.is-on) .fcp-media::after { opacity: .82; }
+.fcp-anim .fcp-media video { transition: transform 1.6s var(--fcp-ease); }
+.fcp-anim .fcp-th, .fcp-anim .fcp-chips { transition: opacity .7s var(--fcp-ease), transform 1.1s var(--fcp-ease); }
+.fcp-anim .fcp-tile.is-on .fcp-th { transition-delay: 90ms; }
+.fcp-anim .fcp-tile.is-on .fcp-chips { transition-delay: 170ms; }
+.fcp-anim .fcp-tile:not(.is-on) .fcp-th, .fcp-anim .fcp-tile:not(.is-on) .fcp-chips { opacity: 0; transform: translate3d(0, 14px, 0); }
+.fcp-anim .fcp-tile:not(.is-on) .fcp-media video { transform: scale(1.08); }
+.fcp-anim .fcp-tile:not(.is-on) .fcp-vt { visibility: hidden; } /* not reached yet: nothing to play, out of the tab order */
+.fcp-anim .fcp-cl { transition: stroke-dashoffset .65s var(--fcp-io) .3s; }
+.fcp-anim .fcp-ca { transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .3s ease .85s, transform .45s var(--fcp-ease) .85s; }
+.fcp-anim .fcp-c:not(.is-on) .fcp-cl { stroke-dashoffset: 1; }
+.fcp-anim .fcp-c:not(.is-on) .fcp-ca { opacity: 0; transform: translate3d(0, -5px, 0); }
+
+/* at once (replay from the start, a layout change, finishing): no transition */
+.fcp.fcp-now *, .fcp.fcp-now *::before, .fcp.fcp-now *::after { transition: none !important; }
+
+/* ---------------------------------------------------------------- print: the final state */
+@media print {
+  .fcp-play, .fcp-tip, .fcp-phw, .fcp-vt { display: none !important; }
+  .fcp-anim .fcp-cov, .fcp-anim .fcp-media::after { display: none !important; }
+  .fcp-vis, .fcp-anim .fcp-vis * { opacity: 1 !important; stroke-dashoffset: 0 !important; }
+  .fcp-anim .fcp-tile *, .fcp-anim .fcp-rl, .fcp-anim .fcp-sl b, .fcp-anim .fcp-wk, .fcp-anim .fcp-tick, .fcp-anim .fcp-axl, .fcp-anim .fcp-fl, .fcp-anim .fcp-ca { transform: none !important; }
+}

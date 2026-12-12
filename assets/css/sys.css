@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Section 02: the three method cards (Objective weights -> MATCHA -> Frozen trackers) as one pipeline.
+   Static: no script, no animation of its own (motion.js only fades the three items in, as for every card).
+
+   index.html holds the whole block (<!-- sys:blk -->): <ol class="systems sys">, three <li>, each with an
+   aria-hidden picture (.sys-vis) above its name and its paragraph, which stay the readable content; the names keep
+   the page's small labels "System 2" (Objective weights) and "System 0" (Frozen trackers), MATCHA has none.
+   - weights: human preference or LLM agent (the glyphs of Fig. 2 (a)/(b)) -> the four objectives as chips,
+     one-hot on Object, as at "now" in Fig. 2 (a) (the carry segment);
+   - MATCHA: the value of each choice (four trackers x start frames, 3 s back to now), every sixth cell of
+     Fig. 2 (b), the pick (HERO-S, 0.6 s back) ringed; "robot state" comes back to it from the robot;
+   - frozen trackers: the four trackers in a 2 x 2 grid as in Fig. 2 (c), with its pictures, HERO-S ringed as
+     chosen, then "joint targets + PD gains" to the G1.
+   Layouts (mobile first):
+   - base (< 700 px): three white cards in a column, picture above the text; arrows in the gaps between the
+     cards: "objective weights" and "tracker + start frame" down, "robot state" (dashed) up from the trackers card;
+   - >= 700 px: the same cards with the picture left of the text (also the layout of browsers without :has);
+   - >= 1280 px with :has: one white board, the three parts left to right with their names and paragraphs below
+     them, every arrow at one height (--sys-ay); the board is 1180 px wide there (the page's wrapper).
+   motion.js wraps the list in .mo-flow and adds its flow line (.mo-sys-art, .mo-loop): both are switched off
+   here; the picture carries the flow. Specificity: every rule starts with .systems.sys so that it wins over
+   site.css / theme.css (.systems li ...), which load before / after this file.
+   ========================================================================== */
+
+.systems.sys {
+  --sys-ink: #1d1d1f; --sys-t2: #424245; --sys-t3: #6e6e73;
+  --sys-line: rgba(0, 0, 0, .34); --sys-dash: rgba(0, 0, 0, .3);
+  --sys-wheat: #f1e6bf; --sys-gold: #c9a227;
+  --sys-gap: 52px; --sys-ax: 50%;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sys-gap) 0;
+  max-width: 940px; margin: 0 0 clamp(28px, 3vw, 40px); padding: 0; list-style: none;
+}
+.systems.sys > li {
+  position: relative; z-index: 1; display: block; margin: 0; padding: 20px 16px 20px;
+  background: #fff; border: 0; border-radius: 18px; box-shadow: var(--th-board, 0 0 0 1px rgba(0, 0, 0, .08));
+}
+.systems.sys .sys-name { margin: 0 0 6px; }
+.systems.sys .sys-text { margin: 0; }
+
+/* motion.js: no flow line beside the block, no gutter, no slide (the fade stays) */
+.systems.sys .mo-sys-art, .systems.sys ~ .mo-loop { display: none; }
+.mo-flow:has(> .systems.sys) { max-width: none; padding: 0; margin: 0; }
+html.mo .mo-flow .systems.sys > .mo-sys { transform: none; }
+
+/* --------------------------------------------------------------- the pictures */
+.systems.sys .sys-vis { position: static; display: flex; align-items: center; justify-content: center; margin: 2px 0 18px; }
+.systems.sys .sys-vis img { display: block; width: 100%; height: auto; border-radius: 12px; background: #f5f5f7; }
+
+/* weights: sources, then the four objectives */
+.systems.sys .sys-w .sys-vis { flex-direction: column; }
+.systems.sys .sys-src { display: flex; align-items: flex-start; justify-content: center; gap: 14px; }
+.systems.sys .sys-g { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.systems.sys .sys-g svg { display: block; height: 22px; width: auto; overflow: visible; }
+.systems.sys .sys-hp-f { fill: #fff; stroke: var(--sys-gold); stroke-width: 1.3; }
+.systems.sys .sys-hp-c { fill: #f2f2f4; }
+.systems.sys .sys-hp-on { fill: var(--sys-gold); }
+.systems.sys .sys-llm path { fill: #fff; stroke: var(--sys-ink); stroke-width: 1.5; stroke-linejoin: round; }
+.systems.sys .sys-llm circle { fill: var(--sys-ink); }
+.systems.sys .sys-gl, .systems.sys .sys-or { font: 500 12px/1.2 var(--sans); color: var(--sys-t2); white-space: nowrap; }
+.systems.sys .sys-or { padding-top: 5px; color: var(--sys-t3); }
+.systems.sys .sys-down { position: relative; display: block; width: 12px; height: 18px; margin: 8px 0 6px; }
+.systems.sys .sys-down::before { content: ""; position: absolute; left: 5.25px; top: 0; bottom: 2px; width: 1.5px; background: var(--sys-line); }
+.systems.sys .sys-down::after { content: ""; position: absolute; left: 2px; bottom: 1px; width: 6px; height: 6px; border: solid var(--sys-line); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.systems.sys .sys-chips { display: grid; grid-template-columns: repeat(2, auto); gap: 7px; }
+.systems.sys .sys-chip {
+  display: block; min-width: 80px; padding: 6px 12px; border-radius: 999px; text-align: center;
+  background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14);
+  font: 600 13px/1.25 var(--sans); letter-spacing: -.005em; color: var(--sys-t2);
+}
+.systems.sys .sys-chip.sys-on { background: var(--sys-wheat); box-shadow: inset 0 0 0 1.5px var(--sys-gold); color: var(--sys-ink); }
+
+/* MATCHA: value of each choice, the pick ringed */
+.systems.sys .sys-q { display: grid; gap: 5px; }
+.systems.sys .sys-qc { display: block; margin: 0 0 3px 18px; font: 500 12px/1.2 var(--sans); color: var(--sys-t3); white-space: nowrap; }
+.systems.sys .sys-qr { display: grid; grid-template-columns: 14px repeat(6, 22px); gap: 4px; align-items: center; }
+.systems.sys .sys-qr i { display: block; height: 18px; border-radius: 3px; background: var(--v); }
+.systems.sys .sys-qr .sys-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); justify-self: start; }
+.systems.sys .sys-qr .sys-pick { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--sys-ink); }
+.systems.sys .sys-ax { display: flex; justify-content: space-between; margin: 3px 0 0 18px; font: 500 12px/1.2 var(--sans); color: var(--sys-t3); white-space: nowrap; }
+
+/* frozen trackers (2 x 2), then the robot */
+.systems.sys .sys-t .sys-vis { gap: 0; }
+.systems.sys .sys-trk { display: grid; flex: 0 1 152px; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+.systems.sys .sys-tile, .systems.sys .sys-bot { display: block; min-width: 0; }
+.systems.sys .sys-bot { flex: 0 1 92px; }
+.systems.sys .sys-tile img { aspect-ratio: 300 / 442; object-fit: cover; }
+.systems.sys .sys-bot img { aspect-ratio: 400 / 677; object-fit: cover; }
+.systems.sys .sys-tn {
+  display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 7px;
+  font: 600 12px/1.2 var(--sans); letter-spacing: -.005em; color: var(--sys-ink); white-space: nowrap;
+}
+.systems.sys .sys-tile .sys-tn::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.systems.sys .sys-tile.sys-pick img { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+.systems.sys .sys-tile.sys-pick .sys-tn { font-weight: 700; }
+
+/* --------------------------------------------------------------- arrows and their labels */
+.systems.sys .sys-fl, .systems.sys .sys-loop { position: absolute; display: block; pointer-events: none; }
+.systems.sys .sys-fl::before { content: ""; position: absolute; background: var(--sys-line); }
+.systems.sys .sys-fl::after, .systems.sys .sys-loop::after {
+  content: ""; position: absolute; width: 6px; height: 6px; border: solid var(--sys-line); border-width: 0 1.5px 1.5px 0;
+}
+.systems.sys .sys-fl > span, .systems.sys .sys-loop > span {
+  position: absolute; display: block; width: max-content; font: 500 12px/1.3 var(--sans); color: var(--sys-t3); white-space: nowrap;
+}
+/* cards: down arrows in the gaps below the weights card and the MATCHA card (label right of the line), and the
+   dashed "robot state" arrow up from the trackers card into the MATCHA card (label left of the line); the
+   vis is static, so these sit in their li */
+.systems.sys .sys-fl-w, .systems.sys .sys-fl-m { left: var(--sys-ax); top: 100%; width: 0; height: var(--sys-gap); }
+.systems.sys .sys-fl-w::before, .systems.sys .sys-fl-m::before { left: -.75px; width: 1.5px; top: 8px; bottom: 8px; }
+.systems.sys .sys-fl-w::after, .systems.sys .sys-fl-m::after { left: -3.75px; bottom: 9px; transform: rotate(45deg); }
+.systems.sys .sys-fl-w > span, .systems.sys .sys-fl-m > span { left: 14px; top: 50%; transform: translateY(-50%); }
+.systems.sys .sys-loop { left: calc(var(--sys-ax) - 26px); top: 100%; width: 0; height: var(--sys-gap); }
+.systems.sys .sys-loop::before { content: ""; position: absolute; left: -.75px; top: 9px; bottom: 8px; border-left: 1.5px dashed var(--sys-dash); }
+.systems.sys .sys-loop::after { left: -3.75px; top: 9px; border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); }
+.systems.sys .sys-loop > span { right: 12px; top: 50%; transform: translateY(-50%); }
+/* joint targets: from the 2 x 2 trackers to the G1; the label clears HERO-S's ring on the left */
+.systems.sys .sys-fl-t { position: relative; flex: 1 0 98px; max-width: 112px; height: 0; align-self: center; }
+.systems.sys .sys-fl-t::before { left: 12px; right: 8px; top: -.75px; height: 1.5px; }
+.systems.sys .sys-fl-t::after { right: 9px; top: -3.75px; transform: rotate(-45deg); }
+.systems.sys .sys-fl-t > span { left: calc(50% + 2px); bottom: 9px; transform: translateX(-50%); text-align: center; }
+.systems.sys .sys-fl-t > span > span { display: block; }
+
+/* --------------------------------------------------------------- >= 700 px: picture left of the text */
+@media (min-width: 700px) {
+  .systems.sys { --sys-vw: 340px; --sys-ax: calc(24px + var(--sys-vw) / 2); }
+  .systems.sys > li {
+    display: grid; grid-template-columns: var(--sys-vw) minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 36px;
+    align-content: center; padding: 24px 32px 24px 24px; border-radius: 20px;
+  }
+  .systems.sys .sys-vis { grid-row: 1 / span 2; min-height: 236px; margin: 0; }
+  .systems.sys .sys-w .sys-vis, .systems.sys .sys-m .sys-vis { min-height: 0; }
+  .systems.sys .sys-name { align-self: end; }
+  .systems.sys .sys-text { align-self: start; }
+}
+@media (min-width: 700px) and (max-width: 899.98px) {
+  .systems.sys { --sys-vw: 300px; }
+  .systems.sys > li { column-gap: 30px; }
+}
+
+/* --------------------------------------------------------------- >= 1280 px: one board, left to right */
+/* needs :has (the reset of motion.js's .mo-flow gutter above); without it the cards stay */
+@supports selector(:has(*)) {
+  @media (min-width: 1280px) {
+    .systems.sys {
+      /* trackers' part: 2 x 2 tiles (--sys-tw wide), the joint-targets arrow (--sys-jw), the G1 (--sys-rw) */
+      --sys-tw: 66px; --sys-jw: 106px; --sys-rw: 80px; --sys-cg: 40px;
+      --sys-tcw: calc(2 * var(--sys-tw) + 8px + var(--sys-jw) + var(--sys-rw));
+      --sys-th: calc(var(--sys-tw) * 442 / 300);   /* tile picture height */
+      --sys-rh: calc(var(--sys-rw) * 677 / 400);   /* G1 picture height */
+      --sys-ay: calc(var(--sys-th) + 26.4px);     /* the arrows: middle of the 2 x 2 (tile + 21.4 px name + half the 10 px row gap) */
+      --sys-ly: calc(2 * var(--sys-th) + 68.8px); /* the robot-state line: 16 px under the 2 x 2 */
+      --sys-vh: calc(var(--sys-ly) + 10px);
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) var(--sys-tcw); gap: 0 var(--sys-cg);
+      max-width: none; padding: 36px 32px 34px;
+    }
+    .systems.sys::before {
+      content: ""; position: absolute; z-index: 0; inset: 0; background: #fff; border-radius: 24px;
+      box-shadow: var(--th-board, 0 0 0 1px rgba(0, 0, 0, .08)); transition: opacity .9s cubic-bezier(.16, 1, .3, 1);
+    }
+    html.mo .mo-flow:not(.mo-in) > .systems.sys::before { opacity: 0; }
+    .systems.sys > li { display: block; align-content: normal; padding: 0; background: none; border-radius: 0; box-shadow: none; }
+    .systems.sys .sys-vis { position: relative; display: block; align-items: flex-start; justify-content: flex-start; height: var(--sys-vh); min-height: 0; margin: 0 0 24px; }
+    /* weights: chips' middle (41.4 sources + 32 arrow + 31.75) on the arrow line */
+    .systems.sys .sys-w .sys-vis { display: grid; grid-template-columns: 210px; justify-items: center; align-content: start; padding-top: calc(var(--sys-ay) - 105.15px); }
+    /* MATCHA: the middle of the four value rows (22.4 caption + 2 x 18 + 7.5) on the arrow line */
+    .systems.sys .sys-m .sys-vis { padding-top: calc(var(--sys-ay) - 65.9px); }
+    .systems.sys .sys-q { width: 170px; }
+    /* MATCHA has no "System n" label: its name starts one label line lower, level with the other two names */
+    .systems.sys .sys-m .sys-name { padding-top: calc(12.5px * 1.35 + 4px); }
+    /* trackers */
+    .systems.sys .sys-t .sys-vis { display: flex; }
+    .systems.sys .sys-trk { flex: none; width: calc(2 * var(--sys-tw) + 8px); }
+    .systems.sys .sys-fl-t { flex: none; width: var(--sys-jw); max-width: none; align-self: auto; margin-top: var(--sys-ay); }
+    .systems.sys .sys-bot { flex: none; width: var(--sys-rw); margin-top: calc(var(--sys-ay) - var(--sys-rh) / 2); }
+    /* arrows chips -> values -> trackers, through the column gap */
+    .systems.sys .sys-fl-w, .systems.sys .sys-fl-m { top: var(--sys-ay); width: auto; height: 0; right: calc(-1 * var(--sys-cg)); }
+    .systems.sys .sys-fl-w { left: 194px; }
+    .systems.sys .sys-fl-m { left: 172px; }
+    .systems.sys .sys-fl-w::before, .systems.sys .sys-fl-m::before { left: 8px; right: 8px; top: -.75px; bottom: auto; width: auto; height: 1.5px; }
+    .systems.sys .sys-fl-w::after, .systems.sys .sys-fl-m::after { left: auto; right: 9px; top: -3.75px; bottom: auto; transform: rotate(-45deg); }
+    .systems.sys .sys-fl-w > span, .systems.sys .sys-fl-m > span { left: 50%; top: auto; bottom: 9px; transform: translateX(-50%); text-align: center; }
+    /* robot state: from under the G1, along under the 2 x 2, up into the middle of MATCHA's value cells; the
+       line lives in MATCHA's part, its right end is the G1's middle (the trackers' column has a fixed width) */
+    .systems.sys .sys-loop {
+      left: 94px; top: calc(var(--sys-ay) + 70.9px); height: calc(var(--sys-ly) - var(--sys-ay) - 70.9px); width: auto;
+      right: calc(var(--sys-rw) / 2 + 12px - var(--sys-cg) - var(--sys-tcw));
+      border: 0 dashed var(--sys-dash); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 12px;
+    }
+    .systems.sys .sys-loop::before {
+      left: 100%; top: auto; bottom: -1.5px; width: 12px; height: calc(var(--sys-ly) - var(--sys-ay) - var(--sys-rh) / 2 - 25.4px);
+      border: 0 dashed var(--sys-dash); border-width: 0 1.5px 1.5px 0; border-radius: 0 0 12px 0;
+    }
+    .systems.sys .sys-loop::after { left: -4.5px; top: -1px; }
+    .systems.sys .sys-loop > span { left: 50%; right: auto; top: auto; bottom: 0; transform: translate(-50%, 50%); padding: 0 8px; background: #fff; }
+  }
+}
+
+@media print {
+  .systems.sys::before { opacity: 1 !important; }
+}
